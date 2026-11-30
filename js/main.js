@@ -79,7 +79,9 @@
     var offset, active;
 
     if (after < 0) {
-      offset = ITEM_STEP * Math.max(0, step - 1);
+      // 인트로(step 0)는 리스트를 한 칸 아래(-110)에 두어,
+      // 첫 스크롤에도 KB국민은행이 다른 프로젝트처럼 위로 올라오며 활성화되도록 함
+      offset = ITEM_STEP * (step - 1);
       active = step - 1;                // -1 = 인트로
     } else {
       offset = Math.min(MAX_OFFSET, RAIL_OFFSET + after);
