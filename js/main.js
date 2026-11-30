@@ -3,8 +3,7 @@
  * 크기는 Figma px 그대로 고정(화면 배율 스케일 없음). 세로 위치는 뷰포트 중앙 기준.
  *  - step 0      : 인트로 (밝은 배경, 활성 없음)
  *  - step 1..11  : 프로젝트 1개씩 활성 (리스트가 110px씩 위로 이동)
- *  - step 12     : and 섹션 (밝은 배경 + 헤더 축소, Figma 마지막 프레임)
- *  - step 13     : 하단 2004–2026 까지 노출 (헤더도 함께 올라감)
+ *  - step 12     : and 섹션 (밝은 배경 + 헤더 축소) — 하단 2004·2026은 디자인처럼 절반만 노출
  * 휠·터치 스와이프·키보드 입력 1회 = 1 step 이동.
  * 프로젝트명/버튼에 마우스를 올리면 해당 프로젝트의 배경과 버튼을 미리 보여준다.
  */
@@ -13,7 +12,7 @@
 
   var ITEM_STEP = 110;          // 리스트 아이템 간격 (90 + gap 20)
   var SCROLL_PER_STEP = 420;    // step 하나가 차지하는 스크롤 길이 (스크롤바 드래그용)
-  var MAX_OFFSET = 1820;        // Figma 마지막 프레임: and 섹션 top -44 (= 486 + 1290 - 1820)
+  var MAX_OFFSET = 1820;        // Figma 마지막 프레임 오프셋 (높이 1080 기준, 낮은 화면의 상한 계산에 사용)
   var LIGHT_AFTER = 200;        // 레일 종료 후 이만큼 지나면 밝은 화면으로 전환
   var COMPACT_AFTER = 300;      // 헤더 축소 시점
 
@@ -25,24 +24,20 @@
   var root = document.documentElement;
   var spacer = document.querySelector('.scroll-spacer');
   var track = document.getElementById('track');
-  var header = document.getElementById('header');
   var years = document.querySelector('.more__years');
   var items = Array.prototype.slice.call(document.querySelectorAll('.item'));
   var bgs = Array.prototype.slice.call(document.querySelectorAll('.bg > *'));
   var COUNT = items.length;
-  var END_STEP = COUNT + 1;                           // and 섹션 (Figma 마지막 프레임)
-  var LAST_STEP = COUNT + 2;                          // 하단 연도 텍스트까지
+  var LAST_STEP = COUNT + 1;                          // and 섹션
   var MORE_TOP = 1290;                                // 리스트 시작점 → and 섹션 (Figma)
-  var YEARS_BOTTOM_GAP = 40;                          // 연도 글자 아래 여백
-  var YEARS_DESCENT = .2;                             // 1em 박스 안 글자 아래 빈 공간 비율
+  var COLS_MIN_TOP = 220;                             // 낮은 화면: 프로젝트 목록이 헤더 아래에 오도록
   var RAIL_END = (COUNT + 1) * SCROLL_PER_STEP;
   var RAIL_OFFSET = ITEM_STEP * (COUNT - 1);
-  var END_SCROLL = RAIL_END + (MAX_OFFSET - RAIL_OFFSET);
 
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var z = 1, vh = 1080;          // z: 스크롤 배율 (크기 고정이므로 항상 1)
-  var footerOffset = MAX_OFFSET, FOOTER_SCROLL = END_SCROLL;
+  var endOffset = MAX_OFFSET, END_SCROLL = RAIL_END + (MAX_OFFSET - RAIL_OFFSET);
   var current = 0, target = 0;
   var rafId = null;
 
@@ -55,14 +50,34 @@
   function layout() {
     vh = window.innerHeight;
     root.style.setProperty('--vh', vh + 'px');
-    // 하단 연도 텍스트 박스가 화면 아래(여백 포함)에 오도록 마지막 오프셋 계산
+    // 마지막 화면: 2004·2026 글자의 세로 중앙이 화면 하단에 오도록 (해상도와 무관하게 절반 노출)
     var base = listBase();
-    var yearsBottom = MORE_TOP + years.offsetTop + years.offsetHeight
-                      - years.offsetHeight * YEARS_DESCENT;
-    footerOffset = Math.max(MAX_OFFSET, Math.round(base + yearsBottom + YEARS_BOTTOM_GAP - vh));
-    FOOTER_SCROLL = END_SCROLL + (footerOffset - MAX_OFFSET);
-    spacer.style.height = (FOOTER_SCROLL + vh) * z + 'px';
+    var half = Math.round(base + MORE_TOP + yearsGlyphCenter() - vh);
+    // 낮은 화면에서는 프로젝트 목록(cols)이 헤더에 가리지 않는 선까지만
+    var colsTop = MORE_TOP + document.querySelector('.more__cols').offsetTop;
+    endOffset = Math.min(half, Math.round(base + colsTop - COLS_MIN_TOP));
+    END_SCROLL = RAIL_END + Math.max(0, endOffset - RAIL_OFFSET);
+    spacer.style.height = (END_SCROLL + vh) * z + 'px';
     update();
+  }
+
+  // 연도 텍스트의 실제 글자(숫자) 세로 중앙 — .more 기준 px
+  function yearsGlyphCenter() {
+    var cs = getComputedStyle(years);
+    var size = parseFloat(cs.fontSize);
+    var box = years.offsetHeight;
+    try {
+      var ctx = document.createElement('canvas').getContext('2d');
+      ctx.font = cs.fontWeight + ' ' + size + 'px ' + cs.fontFamily;
+      var m = ctx.measureText('2004');
+      if (m.fontBoundingBoxAscent && m.actualBoundingBoxAscent) {
+        var fa = m.fontBoundingBoxAscent, fd = m.fontBoundingBoxDescent;
+        var baseline = (box - (fa + fd)) / 2 + fa;        // line-height 박스 안 baseline
+        var center = baseline - (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+        return years.offsetTop + center;
+      }
+    } catch (e) {}
+    return years.offsetTop + box * .55;
   }
 
   // 활성 행 위치: 뷰포트 중앙 (1080 높이에서 Figma와 동일한 486px).
@@ -73,15 +88,13 @@
   /* ---------- step ↔ 스크롤 위치 ---------- */
   function stepPos(k) {
     if (k <= 0) return 0;
-    if (k >= LAST_STEP) return FOOTER_SCROLL;
-    if (k === END_STEP) return END_SCROLL;
+    if (k >= LAST_STEP) return END_SCROLL;
     return k * SCROLL_PER_STEP + SCROLL_PER_STEP / 2;
   }
 
   function currentStep() {
     var s = window.scrollY / z;
-    if (FOOTER_SCROLL > END_SCROLL && s >= (END_SCROLL + FOOTER_SCROLL) / 2) return LAST_STEP;
-    if (s >= RAIL_END) return END_STEP;
+    if (s >= RAIL_END) return LAST_STEP;
     return Math.min(COUNT, Math.max(0, Math.floor(s / SCROLL_PER_STEP)));
   }
 
@@ -103,7 +116,7 @@
       offset = ITEM_STEP * (step - 1);
       active = step - 1;                // -1 = 인트로
     } else {
-      offset = Math.min(footerOffset, RAIL_OFFSET + after);
+      offset = Math.min(endOffset, RAIL_OFFSET + after);
       active = COUNT - 1;
     }
     return { offset: offset, active: active };
@@ -138,10 +151,6 @@
     // 리스트 시작점: 뷰포트 중앙 기준 (1080 높이에서 Figma와 동일한 486px)
     var base = listBase();
     track.style.transform = 'translate3d(0,' + (base - current).toFixed(2) + 'px,0)';
-    // Figma 마지막 프레임 이후(하단 연도 노출)에는 헤더도 콘텐츠와 함께 위로
-    var lift = Math.max(0, current - MAX_OFFSET);
-    header.style.transform = lift ? 'translate3d(0,' + (-lift).toFixed(2) + 'px,0)' : '';
-    header.style.opacity = lift ? Math.max(0, 1 - lift / 160).toFixed(3) : '';
   }
 
   // 시간 기반 트윈: 프로젝트 간(110px)은 짧게, 개인작업 ↔ and 섹션(720px)은 길고 부드럽게
@@ -197,7 +206,7 @@
     var to = Math.max(0, Math.min(LAST_STEP, from + dir));
     if (to === from) return;
     lastStepAt = now;
-    if (Math.min(from, to) === COUNT && Math.max(from, to) === END_STEP) busyUntil = now + LONG_MS - 200;
+    if (from === LAST_STEP || to === LAST_STEP) busyUntil = now + LONG_MS - 200;
     goTo(to);
   }
   var busyUntil = -Infinity;
