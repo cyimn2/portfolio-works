@@ -83,9 +83,9 @@
       active = step - 1;                // -1 = 인트로
     } else {
       offset = Math.min(MAX_OFFSET, RAIL_OFFSET + after);
-      active = after > LIGHT_AFTER ? -1 : COUNT - 1;
+      active = COUNT - 1;
     }
-    return { offset: offset, active: active, compact: after > COMPACT_AFTER };
+    return { offset: offset, active: active };
   }
 
   /* ---------- 화면에 보일 프로젝트 (호버 > 스크롤) ---------- */
@@ -119,25 +119,46 @@
     track.style.transform = 'translate3d(0,' + (base - current).toFixed(2) + 'px,0)';
   }
 
-  function tick() {
-    var diff = target - current;
-    if (Math.abs(diff) < 0.1 || reduceMotion) {
-      current = target;
-      rafId = null;
-    } else {
-      current += diff * 0.12;
-      rafId = requestAnimationFrame(tick);
-    }
+  // 시간 기반 트윈: 프로젝트 간(110px)은 짧게, 개인작업 ↔ and 섹션(720px)은 길고 부드럽게
+  var SHORT_MS = 750, LONG_MS = 1600;
+  var tween = null;
+  var railActive = -1;
+  function easeOutQuart(t) { return 1 - Math.pow(1 - t, 4); }
+  function easeInOutCubic(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+
+  // 밝은 화면 전환·헤더 축소는 실제 움직이는 위치(current)에 맞춰 진행
+  function applyPhase() {
+    var past = current - RAIL_OFFSET;
+    scrollActive = past > LIGHT_AFTER ? -1 : railActive;
+    refresh();
+    root.classList.toggle('is-compact', past > COMPACT_AFTER);
+  }
+
+  function tick(now) {
+    var p = tween.dur ? Math.min(1, (now - tween.t0) / tween.dur) : 1;
+    current = tween.from + (tween.to - tween.from) * tween.ease(p);
     render();
+    applyPhase();
+    rafId = p < 1 ? requestAnimationFrame(tick) : null;
+  }
+
+  function setTarget(t) {
+    if (t === target) return;
+    target = t;
+    var long = Math.abs(t - current) > 300;
+    tween = {
+      from: current, to: t, t0: performance.now(),
+      dur: reduceMotion ? 0 : (long ? LONG_MS : SHORT_MS),
+      ease: long ? easeInOutCubic : easeOutQuart
+    };
+    if (!rafId) rafId = requestAnimationFrame(tick);
   }
 
   function update() {
     var st = read();
-    target = st.offset;
-    scrollActive = st.active;
-    refresh();
-    root.classList.toggle('is-compact', st.compact);
-    if (!rafId) rafId = requestAnimationFrame(tick);
+    railActive = st.active;
+    setTarget(st.offset);
+    applyPhase();
   }
 
   /* ---------- 입력: 한 번에 한 step ---------- */
@@ -145,9 +166,16 @@
   var lastWheelAt = -Infinity;
 
   function stepBy(dir) {
-    lastStepAt = performance.now();
-    goTo(currentStep() + dir);
+    var now = performance.now();
+    if (now < busyUntil) return;                  // 긴 전환(개인작업 ↔ and)이 끝날 때까지 대기
+    var from = currentStep();
+    var to = Math.max(0, Math.min(LAST_STEP, from + dir));
+    if (to === from) return;
+    lastStepAt = now;
+    if (from === LAST_STEP || to === LAST_STEP) busyUntil = now + LONG_MS - 200;
+    goTo(to);
   }
+  var busyUntil = -Infinity;
 
   window.addEventListener('wheel', function (e) {
     if (e.ctrlKey) return;                       // 브라우저 확대/축소는 그대로
@@ -227,6 +255,11 @@
   window.addEventListener('scroll', update, { passive: true });
   window.addEventListener('resize', layout);
   layout();
+  // 첫 진입(새로고침 위치 복원 포함)은 애니메이션 없이 바로 배치
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = null;
+  tween = null;
   current = target;
   render();
+  applyPhase();
 })();

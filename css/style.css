@@ -124,7 +124,7 @@ a { color: inherit; text-decoration: none; }
   -webkit-mask: url("../assets/works.svg") no-repeat 0 0 / 743px 213px;
           mask: url("../assets/works.svg") no-repeat 0 0 / 743px 213px;
   transform-origin: 0 0;
-  transition: transform .7s var(--ease);
+  transition: transform 1s var(--ease);
 }
 
 .header__meta {
@@ -133,7 +133,7 @@ a { color: inherit; text-decoration: none; }
   margin-top: 20px;
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   line-height: normal;
-  transition: transform .7s var(--ease);
+  transition: transform 1s var(--ease);
 }
 .filters { font-size: 18px; color: var(--muted); width: 261px; }
 .count { font-size: 20px; }
