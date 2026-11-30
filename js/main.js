@@ -18,7 +18,7 @@
   var spacer = document.querySelector('.scroll-spacer');
   var track = document.getElementById('track');
   var items = Array.prototype.slice.call(document.querySelectorAll('.item'));
-  var bgs = Array.prototype.slice.call(document.querySelectorAll('.bg img'));
+  var bgs = Array.prototype.slice.call(document.querySelectorAll('.bg > *'));
   var COUNT = items.length;
   var RAIL_END = (COUNT + 1) * SCROLL_PER_STEP;
   var RAIL_OFFSET = ITEM_STEP * (COUNT - 1);
@@ -60,7 +60,18 @@
     if (i === activeIndex) return;
     activeIndex = i;
     items.forEach(function (el, k) { el.classList.toggle('is-active', k === i); });
-    bgs.forEach(function (el, k) { el.classList.toggle('is-on', k === i); });
+    bgs.forEach(function (el, k) {
+      el.classList.toggle('is-on', k === i);
+      // 영상 배경은 활성일 때만 재생 (모션 최소화 설정이면 포스터만 표시)
+      var v = el.querySelector('video');
+      if (!v) return;
+      if (k === i && !reduceMotion) {
+        var p = v.play();
+        if (p && p.catch) p.catch(function () {});
+      } else {
+        v.pause();
+      }
+    });
     root.classList.toggle('is-dark', i >= 0);
   }
 
