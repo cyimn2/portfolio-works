@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WORKS — CHOI youngil</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans&family=Instrument+Serif:ital@1&display=swap" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- 스크롤 길이를 만드는 스페이서 (높이는 JS가 계산) -->
+  <div class="scroll-spacer" aria-hidden="true"></div>
+
+  <div class="stage" id="stage">
+    <!-- 프로젝트별 배경 (활성 프로젝트만 노출) -->
+    <div class="bg" aria-hidden="true">
+      <img src="assets/bg-01-kb.png" alt="" />
+      <img src="assets/bg-02-koreanair.png" alt="" />
+      <img src="assets/bg-03-hyundaicard.png" alt="" />
+      <img src="assets/bg-04-incheon.png" alt="" />
+      <img src="assets/bg-05-lottehotel.png" alt="" />
+      <img src="assets/bg-06-shinhan.png" alt="" />
+      <img src="assets/bg-07-lguplus.png" alt="" />
+      <img src="assets/bg-08-jal.png" alt="" />
+      <img src="assets/bg-09-woowa.png" alt="" />
+      <img src="assets/bg-10-woowayouth.png" alt="" />
+      <img src="assets/bg-11-personal.png" alt="" />
+    </div>
+
+    <!-- 1920 기준 캔버스 (뷰포트 너비에 맞춰 스케일) -->
+    <div class="canvas" id="canvas">
+      <header class="header" id="header">
+        <div class="header__top">
+          <div class="header__bar">
+            <a class="logo" href="./" aria-label="CHOI youngil 홈">
+              <span class="logo__cho">CHO</span><span class="logo__i">I</span><span class="logo__name">youngil</span>
+            </a>
+            <span class="nav">Work</span>
+            <a class="contact" href="#">프로젝트 문의하기</a>
+          </div>
+          <h1 class="headline" aria-label="WORKS">
+            <span class="headline__text" aria-hidden="true">WO&nbsp;&nbsp;&nbsp;KS</span>
+            <span class="headline__r" aria-hidden="true"></span>
+          </h1>
+        </div>
+        <div class="header__meta">
+          <p class="filters">Web, App, System, Personal</p>
+          <p class="count">11 Projects</p>
+        </div>
+      </header>
+
+      <div class="track" id="track">
+        <ol class="list" id="list">
+          <li class="item" data-index="0">
+            <span class="item__name">KB국민은행</span>
+            <a class="pill" href="#" aria-disabled="true"><span>고객용 챗봇 상담 Agent 구축</span><img src="assets/icon-arrow-up-right.svg" width="24" height="24" alt="" /></a>
+          </li>
+          <li class="item" data-index="1">
+            <span class="item__name">대한항공</span>
+            <a class="pill" href="#" aria-disabled="true"><span>NPS 관리 시스템</span><img src="assets/icon-arrow-up-right.svg" width="24" height="24" alt="" /></a>
+          </li>
+          <li class="item" data-index="2">
+            <span class="item__name">현대카드</span>
+            <a class="pill" href="#" aria-disabled="true"><span>Falcon 내부 시스템 고도화</span><img src="assets/icon-arrow-up-right.svg" width="24" height="24" alt="" /></a>
+          </li>
+          <li class="item" data-index="3">
+            <span class="item__name">인천공항</span>
+            <a class="pill" href="#" aria-disabled="true"><span>스마트 면세점 구축</span><img src="assets/icon-arrow-up-right.svg" width="24" height="24" alt="" /></a>
+          </li>
+          <li class="item" data-index="4">
+            <span class="item__name">롯데호텔&amp;리조트</span>
+            <a class="pill" href="https://cyimn2.github.io/portfolio-lottehotel/" target="_blank" rel="noopener"><span>Website, Mobile Proposal</span><img src="assets/icon-arrow-up-right.svg" width="24" height="24" alt="" /><span class="sr-only">(새 창)</span></a>
+          </li>
+          <li class="item" data-index="5">
+            <span class="item__name">신한은행</span>
+            <a class="pill" href="#" aria-disabled="true"><span>사내 인트라넷 구축</span><img src="assets/icon-arrow-up-right.svg" width="24" height="24" alt="" /></a>
+          </li>
+          <li class="item item--regular" data-index="6">
+            <span class="item__name">lg u+</span>
+            <a class="pill" href="#" aria-disabled="true"><span>UAM 대시보드 프로젝트</span><img src="assets/icon-arrow-up-right.svg" width="24" height="24" alt="" /></a>
+          </li>
+          <li class="item item--regular" data-index="7">
+            <span class="item__name">Japan Airlines</span>
+            <a class="pill" href="#" aria-disabled="true"><span>60th Promotion</span><img src="assets/icon-arrow-up-right.svg" width="24" height="24" alt="" /></a>
+          </li>
+          <li class="item" data-index="8">
+            <span class="item__name">우아한형제들</span>
+            <a class="pill" href="https://cyimn2.github.io/portfolio-woowa01/" target="_blank" rel="noopener"><span>채용 시스템 구축</span><img src="assets/icon-arrow-up-right.svg" width="24" height="24" alt="" /><span class="sr-only">(새 창)</span></a>
+          </li>
+          <li class="item" data-index="9">
+            <span class="item__name">우아한청년들</span>
+            <a class="pill" href="https://cyimn2.github.io/portfolio-woowa02/" target="_blank" rel="noopener"><span>채용 시스템 구축</span><img src="assets/icon-arrow-up-right.svg" width="24" height="24" alt="" /><span class="sr-only">(새 창)</span></a>
+          </li>
+          <li class="item" data-index="10">
+            <span class="item__name">개인작업</span>
+            <a class="pill" href="#" aria-disabled="true"><span>개인 다이어리</span><img src="assets/icon-arrow-up-right.svg" width="24" height="24" alt="" /></a>
+          </li>
+        </ol>
+
+        <section class="more" aria-label="그 밖의 프로젝트">
+          <img class="more__dots" src="assets/dots.svg" width="20" height="80" alt="" />
+          <p class="more__and" aria-hidden="true">and</p>
+          <div class="more__cols">
+            <ul class="more__col">
+              <li>우아한형제들&nbsp;&nbsp;배민문방구 커머스 구축</li>
+              <li>한국관광공사 베트남어 사이트 리뉴얼</li>
+              <li>롯데마트 온라인사이트 운영관리</li>
+              <li>LG U+ 통합 홈페이지 운영</li>
+              <li>(주)동진레저 블랙야크 영문 웹,모바일웹구축</li>
+              <li>Sony B&amp;P웹사이트 구축</li>
+              <li>SKT Tstore Global Japan Web, App(mobile) 구축</li>
+              <li>KT Ucloud Web, App(mobile), PC client 구축</li>
+              <li>HTPC inside 웹사이트 구축</li>
+              <li>(주)유림건설 웹사이트 구축</li>
+            </ul>
+            <ul class="more__col">
+              <li>KIA Motors 차세대 디지털오너스 매뉴얼 앱 개발</li>
+              <li>애터미 세미나 APP 구축</li>
+              <li>아모레퍼시픽 베리떼 커머스 구축</li>
+              <li>LG U+ 통합 홈페이지 운영</li>
+              <li>(주)동진레저 웹사이트, 모바일웹구축</li>
+              <li>SKT freezone Service App(mobile, PAD)구축</li>
+              <li>SKT Tstore Global China Web, App(mobile) 구축</li>
+              <li>BBQ Global 웹사이트 구축</li>
+              <li>(주)제네시스 도리마루 브랜드사이트 구축</li>
+              <li>(주)유림건설 브랜드사이트 노르웨이숲 구축</li>
+            </ul>
+          </div>
+          <p class="more__years" aria-label="2004 – 2026"><span>2004</span><span>2026</span></p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
