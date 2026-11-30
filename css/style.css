@@ -97,28 +97,22 @@ a { color: inherit; text-decoration: none; }
 }
 .contact::after { content: ""; display: block; height: 1.5px; background: currentColor; }
 
-/* WORKS 헤드라인 (R은 Figma에서 내보낸 글리프를 mask로 사용 → 색상 전환 가능) */
+/* WORKS 헤드라인 — Figma에서 내보낸 벡터를 mask로 사용
+   (폰트 유무와 관계없이 동일하게 렌더, currentColor로 밝은/어두운 전환) */
 .headline {
   position: relative;
   margin: 0;
   width: 743px; height: 213px;
-  font: 400 200px/1 "Helvetica Neue", Helvetica, Arial, sans-serif;
-  letter-spacing: -6px;
+  background: currentColor;
+  -webkit-mask: url("../assets/works.svg") no-repeat 0 0 / 743px 213px;
+          mask: url("../assets/works.svg") no-repeat 0 0 / 743px 213px;
   transform-origin: 0 0;
   transition: transform .7s var(--ease);
-}
-.headline__text { display: block; white-space: pre; }
-.headline__r {
-  position: absolute;
-  left: 297.22px; top: 39.33px;
-  width: 189px; height: 152px;
-  background: currentColor;
-  -webkit-mask: url("../assets/works-r.svg") no-repeat 0 0 / 100% 100%;
-          mask: url("../assets/works-r.svg") no-repeat 0 0 / 100% 100%;
 }
 
 .header__meta {
   display: flex; justify-content: space-between; align-items: flex-start;
+  height: 26px;
   margin-top: 20px;
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   line-height: normal;
