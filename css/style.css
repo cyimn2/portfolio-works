@@ -43,6 +43,7 @@ a { color: inherit; text-decoration: none; }
   position: fixed;
   inset: 0;
   overflow: hidden;
+  overflow: clip;   /* 포커스·scrollIntoView로 고정 화면이 밀리지 않도록 */
   background: var(--bg-light);
   transition: background-color var(--dur) var(--ease);
 }

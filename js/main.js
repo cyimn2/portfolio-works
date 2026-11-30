@@ -1,18 +1,25 @@
-/* WORKS — 스크롤 시 프로젝트를 하나씩 활성화하는 레일 모션
+/* WORKS — 스크롤 한 번에 프로젝트 하나씩 활성화하는 레일 모션
  *
  * 좌표는 모두 Figma 1920 캔버스 기준(px). 실제 스크롤 = 캔버스 px × z.
  *  - step 0      : 인트로 (밝은 배경, 활성 없음)
  *  - step 1..11  : 프로젝트 1개씩 활성 (리스트가 110px씩 위로 이동)
- *  - 레일 이후   : and 섹션이 자연 스크롤로 올라오고, 밝은 배경 + 헤더 축소
+ *  - step 12     : and 섹션 (밝은 배경 + 헤더 축소)
+ * 휠·터치 스와이프·키보드 입력 1회 = 1 step 이동.
+ * 프로젝트명/버튼에 마우스를 올리면 해당 프로젝트의 배경과 버튼을 미리 보여준다.
  */
 (function () {
   'use strict';
 
   var ITEM_STEP = 110;          // 리스트 아이템 간격 (90 + gap 20)
-  var SCROLL_PER_STEP = 420;    // 프로젝트 하나당 스크롤 거리
+  var SCROLL_PER_STEP = 420;    // step 하나가 차지하는 스크롤 길이 (스크롤바 드래그용)
   var MAX_OFFSET = 1820;        // Figma 마지막 프레임: and 섹션 top -44 (= 486 + 1290 - 1820)
   var LIGHT_AFTER = 200;        // 레일 종료 후 이만큼 지나면 밝은 화면으로 전환
   var COMPACT_AFTER = 300;      // 헤더 축소 시점
+
+  // 한 번의 제스처를 하나로 묶는 기준
+  var STEP_COOLDOWN = 650;      // step 이동 후 최소 대기(ms)
+  var GESTURE_GAP = 140;        // 휠 이벤트가 이만큼 끊겨야 새 제스처로 인정(ms) — 트랙패드 관성 무시
+  var SWIPE_MIN = 40;           // 터치 스와이프 최소 거리(px)
 
   var root = document.documentElement;
   var spacer = document.querySelector('.scroll-spacer');
@@ -20,33 +27,58 @@
   var items = Array.prototype.slice.call(document.querySelectorAll('.item'));
   var bgs = Array.prototype.slice.call(document.querySelectorAll('.bg > *'));
   var COUNT = items.length;
+  var LAST_STEP = COUNT + 1;                          // and 섹션
   var RAIL_END = (COUNT + 1) * SCROLL_PER_STEP;
   var RAIL_OFFSET = ITEM_STEP * (COUNT - 1);
+  var END_SCROLL = RAIL_END + (MAX_OFFSET - RAIL_OFFSET);
 
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var z = 1, vh = 1080;
   var current = 0, target = 0;
-  var activeIndex = -2;
   var rafId = null;
 
+  var scrollActive = -1;        // 스크롤로 정해진 활성 프로젝트
+  var hoverIndex = -1;          // 마우스를 올린 프로젝트
+  var shownIndex = -2;          // 실제로 화면에 보이는 프로젝트
+  var leaveTimer = null;
+
+  /* ---------- 레이아웃 ---------- */
   function layout() {
     z = window.innerWidth / 1920;
     vh = window.innerHeight / z;
     root.style.setProperty('--z', z);
     root.style.setProperty('--vh', vh + 'px');
-    // 전체 스크롤 높이 = 레일 + 이후 자연 스크롤 구간 + 뷰포트
-    spacer.style.height = (RAIL_END + (MAX_OFFSET - RAIL_OFFSET) + vh) * z + 'px';
+    spacer.style.height = (END_SCROLL + vh) * z + 'px';
     update();
   }
 
-  // 스크롤 위치(캔버스 px) → 단계/오프셋
+  /* ---------- step ↔ 스크롤 위치 ---------- */
+  function stepPos(k) {
+    if (k <= 0) return 0;
+    if (k >= LAST_STEP) return END_SCROLL;
+    return k * SCROLL_PER_STEP + SCROLL_PER_STEP / 2;
+  }
+
+  function currentStep() {
+    var s = window.scrollY / z;
+    if (s >= RAIL_END) return LAST_STEP;
+    return Math.min(COUNT, Math.max(0, Math.floor(s / SCROLL_PER_STEP)));
+  }
+
+  function goTo(k) {
+    k = Math.max(0, Math.min(LAST_STEP, k));
+    window.scrollTo(0, Math.round(stepPos(k) * z));   // 이동은 즉시, 모션은 tick()이 담당
+  }
+
+  /* ---------- 스크롤 위치 → 상태 ---------- */
   function read() {
     var s = window.scrollY / z;
     var step = Math.min(COUNT, Math.max(0, Math.floor(s / SCROLL_PER_STEP)));
     var after = s - RAIL_END;
     var offset, active;
 
-    if (after <= 0) {
+    if (after < 0) {
       offset = ITEM_STEP * Math.max(0, step - 1);
       active = step - 1;                // -1 = 인트로
     } else {
@@ -56,13 +88,14 @@
     return { offset: offset, active: active, compact: after > COMPACT_AFTER };
   }
 
-  function setActive(i) {
-    if (i === activeIndex) return;
-    activeIndex = i;
+  /* ---------- 화면에 보일 프로젝트 (호버 > 스크롤) ---------- */
+  function show(i) {
+    if (i === shownIndex) return;
+    shownIndex = i;
     items.forEach(function (el, k) { el.classList.toggle('is-active', k === i); });
     bgs.forEach(function (el, k) {
       el.classList.toggle('is-on', k === i);
-      // 영상 배경은 활성일 때만 재생 (모션 최소화 설정이면 포스터만 표시)
+      // 영상 배경은 보일 때만 재생 (모션 최소화 설정이면 포스터만 표시)
       var v = el.querySelector('video');
       if (!v) return;
       if (k === i && !reduceMotion) {
@@ -75,6 +108,11 @@
     root.classList.toggle('is-dark', i >= 0);
   }
 
+  function refresh() {
+    show(hoverIndex >= 0 ? hoverIndex : scrollActive);
+  }
+
+  /* ---------- 렌더 루프 ---------- */
   function render() {
     // 리스트 시작점: 뷰포트 중앙 기준 (1080 높이에서 Figma와 동일한 486px)
     var base = vh / 2 - 54;
@@ -96,23 +134,95 @@
   function update() {
     var st = read();
     target = st.offset;
-    setActive(st.active);
+    scrollActive = st.active;
+    refresh();
     root.classList.toggle('is-compact', st.compact);
     if (!rafId) rafId = requestAnimationFrame(tick);
   }
 
-  // 프로젝트명 클릭 → 해당 프로젝트 단계로 스크롤
+  /* ---------- 입력: 한 번에 한 step ---------- */
+  var lastStepAt = -Infinity;
+  var lastWheelAt = -Infinity;
+
+  function stepBy(dir) {
+    lastStepAt = performance.now();
+    goTo(currentStep() + dir);
+  }
+
+  window.addEventListener('wheel', function (e) {
+    if (e.ctrlKey) return;                       // 브라우저 확대/축소는 그대로
+    e.preventDefault();
+    var now = performance.now();
+    var gap = now - lastWheelAt;
+    lastWheelAt = now;
+    if (Math.abs(e.deltaY) < 2) return;
+    // 직전 step 이후 충분히 지났고, 이전 휠 흐름(관성)이 끊긴 뒤의 새 입력만 인정
+    if (now - lastStepAt < STEP_COOLDOWN || gap < GESTURE_GAP) return;
+    stepBy(e.deltaY > 0 ? 1 : -1);
+  }, { passive: false });
+
+  var touchY = null;
+  window.addEventListener('touchstart', function (e) {
+    touchY = e.touches.length === 1 ? e.touches[0].clientY : null;
+  }, { passive: true });
+  window.addEventListener('touchmove', function (e) {
+    if (touchY !== null) e.preventDefault();     // 네이티브 스크롤 대신 step 이동
+  }, { passive: false });
+  window.addEventListener('touchend', function (e) {
+    if (touchY === null) return;
+    var dy = touchY - e.changedTouches[0].clientY;
+    touchY = null;
+    if (Math.abs(dy) >= SWIPE_MIN) stepBy(dy > 0 ? 1 : -1);
+  });
+
+  window.addEventListener('keydown', function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var k = e.key;
+    if (k === 'ArrowDown' || k === 'PageDown' || (k === ' ' && !e.shiftKey)) stepBy(1);
+    else if (k === 'ArrowUp' || k === 'PageUp' || (k === ' ' && e.shiftKey)) stepBy(-1);
+    else if (k === 'Home') goTo(0);
+    else if (k === 'End') goTo(LAST_STEP);
+    else return;
+    e.preventDefault();
+  });
+
+  /* ---------- 프로젝트명: 호버 미리보기 + 클릭 이동 ---------- */
+  function hoverOn(i) {
+    clearTimeout(leaveTimer);
+    hoverIndex = i;
+    refresh();
+  }
+  function hoverOff() {
+    clearTimeout(leaveTimer);
+    // 이름 → 버튼으로 옮겨가는 사이 깜빡이지 않도록 약간 지연
+    leaveTimer = setTimeout(function () { hoverIndex = -1; refresh(); }, 120);
+  }
+
   items.forEach(function (el, i) {
-    el.querySelector('.item__name').addEventListener('click', function () {
-      var y = ((i + 1) * SCROLL_PER_STEP + SCROLL_PER_STEP / 2) * z;
-      window.scrollTo({ top: y, behavior: reduceMotion ? 'auto' : 'smooth' });
-    });
+    var name = el.querySelector('.item__name');
+    var pill = el.querySelector('.pill');
+
+    name.addEventListener('click', function () { goTo(i + 1); });
+
+    if (canHover) {
+      [name, pill].forEach(function (t) {
+        t.addEventListener('mouseenter', function () { hoverOn(i); });
+        t.addEventListener('mouseleave', hoverOff);
+      });
+    }
+    // 키보드 포커스도 호버와 동일하게 미리보기
+    pill.addEventListener('focus', function () { hoverOn(i); });
+    pill.addEventListener('blur', hoverOff);
   });
 
   // 링크가 아직 없는 프로젝트 버튼은 이동하지 않음
   document.querySelectorAll('.pill[aria-disabled="true"]').forEach(function (a) {
     a.addEventListener('click', function (e) { e.preventDefault(); });
   });
+
+  // overflow: clip 미지원 브라우저 대비 — 고정 화면이 내부 스크롤되면 되돌림
+  var stage = document.getElementById('stage');
+  stage.addEventListener('scroll', function () { stage.scrollTop = 0; stage.scrollLeft = 0; });
 
   window.addEventListener('scroll', update, { passive: true });
   window.addEventListener('resize', layout);
