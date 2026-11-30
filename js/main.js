@@ -1,9 +1,10 @@
 /* WORKS — 스크롤 한 번에 프로젝트 하나씩 활성화하는 레일 모션
  *
- * 좌표는 모두 Figma 1920 캔버스 기준(px). 실제 스크롤 = 캔버스 px × z.
+ * 크기는 Figma px 그대로 고정(화면 배율 스케일 없음). 세로 위치는 뷰포트 중앙 기준.
  *  - step 0      : 인트로 (밝은 배경, 활성 없음)
  *  - step 1..11  : 프로젝트 1개씩 활성 (리스트가 110px씩 위로 이동)
- *  - step 12     : and 섹션 (밝은 배경 + 헤더 축소)
+ *  - step 12     : and 섹션 (밝은 배경 + 헤더 축소, Figma 마지막 프레임)
+ *  - step 13     : 하단 2004–2026 까지 노출 (헤더도 함께 올라감)
  * 휠·터치 스와이프·키보드 입력 1회 = 1 step 이동.
  * 프로젝트명/버튼에 마우스를 올리면 해당 프로젝트의 배경과 버튼을 미리 보여준다.
  */
@@ -24,17 +25,24 @@
   var root = document.documentElement;
   var spacer = document.querySelector('.scroll-spacer');
   var track = document.getElementById('track');
+  var header = document.getElementById('header');
+  var years = document.querySelector('.more__years');
   var items = Array.prototype.slice.call(document.querySelectorAll('.item'));
   var bgs = Array.prototype.slice.call(document.querySelectorAll('.bg > *'));
   var COUNT = items.length;
-  var LAST_STEP = COUNT + 1;                          // and 섹션
+  var END_STEP = COUNT + 1;                           // and 섹션 (Figma 마지막 프레임)
+  var LAST_STEP = COUNT + 2;                          // 하단 연도 텍스트까지
+  var MORE_TOP = 1290;                                // 리스트 시작점 → and 섹션 (Figma)
+  var YEARS_BOTTOM_GAP = 40;                          // 연도 글자 아래 여백
+  var YEARS_DESCENT = .2;                             // 1em 박스 안 글자 아래 빈 공간 비율
   var RAIL_END = (COUNT + 1) * SCROLL_PER_STEP;
   var RAIL_OFFSET = ITEM_STEP * (COUNT - 1);
   var END_SCROLL = RAIL_END + (MAX_OFFSET - RAIL_OFFSET);
 
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-  var z = 1, vh = 1080;
+  var z = 1, vh = 1080;          // z: 스크롤 배율 (크기 고정이므로 항상 1)
+  var footerOffset = MAX_OFFSET, FOOTER_SCROLL = END_SCROLL;
   var current = 0, target = 0;
   var rafId = null;
 
@@ -45,24 +53,35 @@
 
   /* ---------- 레이아웃 ---------- */
   function layout() {
-    z = window.innerWidth / 1920;
-    vh = window.innerHeight / z;
-    root.style.setProperty('--z', z);
+    vh = window.innerHeight;
     root.style.setProperty('--vh', vh + 'px');
-    spacer.style.height = (END_SCROLL + vh) * z + 'px';
+    // 하단 연도 텍스트 박스가 화면 아래(여백 포함)에 오도록 마지막 오프셋 계산
+    var base = listBase();
+    var yearsBottom = MORE_TOP + years.offsetTop + years.offsetHeight
+                      - years.offsetHeight * YEARS_DESCENT;
+    footerOffset = Math.max(MAX_OFFSET, Math.round(base + yearsBottom + YEARS_BOTTOM_GAP - vh));
+    FOOTER_SCROLL = END_SCROLL + (footerOffset - MAX_OFFSET);
+    spacer.style.height = (FOOTER_SCROLL + vh) * z + 'px';
     update();
   }
+
+  // 활성 행 위치: 뷰포트 중앙 (1080 높이에서 Figma와 동일한 486px).
+  // 낮은 화면에서는 헤더(하단 366px)와 겹치지 않도록 최소 420px.
+  var MIN_BASE = 420;
+  function listBase() { return Math.max(vh / 2 - 54, MIN_BASE); }
 
   /* ---------- step ↔ 스크롤 위치 ---------- */
   function stepPos(k) {
     if (k <= 0) return 0;
-    if (k >= LAST_STEP) return END_SCROLL;
+    if (k >= LAST_STEP) return FOOTER_SCROLL;
+    if (k === END_STEP) return END_SCROLL;
     return k * SCROLL_PER_STEP + SCROLL_PER_STEP / 2;
   }
 
   function currentStep() {
     var s = window.scrollY / z;
-    if (s >= RAIL_END) return LAST_STEP;
+    if (FOOTER_SCROLL > END_SCROLL && s >= (END_SCROLL + FOOTER_SCROLL) / 2) return LAST_STEP;
+    if (s >= RAIL_END) return END_STEP;
     return Math.min(COUNT, Math.max(0, Math.floor(s / SCROLL_PER_STEP)));
   }
 
@@ -84,7 +103,7 @@
       offset = ITEM_STEP * (step - 1);
       active = step - 1;                // -1 = 인트로
     } else {
-      offset = Math.min(MAX_OFFSET, RAIL_OFFSET + after);
+      offset = Math.min(footerOffset, RAIL_OFFSET + after);
       active = COUNT - 1;
     }
     return { offset: offset, active: active };
@@ -117,8 +136,12 @@
   /* ---------- 렌더 루프 ---------- */
   function render() {
     // 리스트 시작점: 뷰포트 중앙 기준 (1080 높이에서 Figma와 동일한 486px)
-    var base = vh / 2 - 54;
+    var base = listBase();
     track.style.transform = 'translate3d(0,' + (base - current).toFixed(2) + 'px,0)';
+    // Figma 마지막 프레임 이후(하단 연도 노출)에는 헤더도 콘텐츠와 함께 위로
+    var lift = Math.max(0, current - MAX_OFFSET);
+    header.style.transform = lift ? 'translate3d(0,' + (-lift).toFixed(2) + 'px,0)' : '';
+    header.style.opacity = lift ? Math.max(0, 1 - lift / 160).toFixed(3) : '';
   }
 
   // 시간 기반 트윈: 프로젝트 간(110px)은 짧게, 개인작업 ↔ and 섹션(720px)은 길고 부드럽게
@@ -174,7 +197,7 @@
     var to = Math.max(0, Math.min(LAST_STEP, from + dir));
     if (to === from) return;
     lastStepAt = now;
-    if (from === LAST_STEP || to === LAST_STEP) busyUntil = now + LONG_MS - 200;
+    if (Math.min(from, to) === COUNT && Math.max(from, to) === END_STEP) busyUntil = now + LONG_MS - 200;
     goTo(to);
   }
   var busyUntil = -Infinity;
@@ -257,6 +280,8 @@
   window.addEventListener('scroll', update, { passive: true });
   window.addEventListener('resize', layout);
   layout();
+  // 웹폰트(Ogg) 로드 후 연도 텍스트 크기로 하단 위치 재계산
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
   // 첫 진입(새로고침 위치 복원 포함)은 애니메이션 없이 바로 배치
   if (rafId) cancelAnimationFrame(rafId);
   rafId = null;

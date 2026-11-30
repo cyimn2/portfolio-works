@@ -1,5 +1,5 @@
 /* =========================================================
-   WORKS — 포트폴리오 리스트 (Figma 1920 기준, 뷰포트 너비에 맞춰 스케일)
+   WORKS — 포트폴리오 리스트 (Figma px 고정 크기, 위치만 화면 너비에 맞춤)
    ========================================================= */
 @font-face {
   font-family: "Ogg";
@@ -16,12 +16,14 @@
   --list-dark: #333;
   --ease: cubic-bezier(.22, .8, .24, 1);
   --dur: .6s;
-  --z: 1;          /* JS: innerWidth / 1920 */
-  --vh: 1080px;    /* JS: 캔버스 좌표계에서의 뷰포트 높이 */
+  --vh: 1080px;    /* JS: 뷰포트 높이 */
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
+/* 스크롤은 step 단위로 제어 — 스크롤바를 숨겨 화면 너비를 Figma와 동일하게 */
+html { scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
 body {
   background: var(--bg-light);
   color: var(--ink);
@@ -77,22 +79,18 @@ a { color: inherit; text-decoration: none; }
   background: rgba(0, 0, 0, .85);
 }
 
-/* ---------- 1920 캔버스 ---------- */
+/* ---------- 캔버스 (폰트·요소 크기는 Figma px 고정, 위치만 화면 너비에 맞춤) ---------- */
 .canvas {
   position: absolute;
-  top: 0; left: 0;
-  width: 1920px;
-  height: var(--vh);
-  transform: scale(var(--z));
-  transform-origin: 0 0;
+  inset: 0;
 }
 
 /* ---------- Header ---------- */
 .header {
   position: absolute;
-  left: 64px; top: 52px;
-  width: 1792px;
+  left: 64px; right: 64px; top: 52px;
   z-index: 5;
+  will-change: transform;
   color: var(--ink);
   transition: color var(--dur) var(--ease);
 }
@@ -146,13 +144,15 @@ a { color: inherit; text-decoration: none; }
 .track {
   position: absolute;
   left: 0; top: 0;
-  width: 1920px;
+  width: 100%;
   will-change: transform;
 }
 
 .list {
   position: absolute;
-  left: 461px; top: 0;
+  /* Figma: 1920 기준 오른쪽 끝 1459 (= 중앙 + 499).
+     좁은 화면에서는 버튼 자리(300px)를 남기고 왼쪽으로 붙음 */
+  right: max(calc(50% - 499px), 300px); top: 0;
   width: 998px;
   display: flex; flex-direction: column; gap: 20px;
 }
@@ -219,31 +219,32 @@ a { color: inherit; text-decoration: none; }
 .more {
   position: absolute;
   left: 0; top: 1290px;
-  width: 1920px; height: 1562px;
+  width: 100%; height: 1562px;
   color: #000;
   transition: color var(--dur) var(--ease);
 }
 .is-dark .more { color: #fff; }
-.more__dots { position: absolute; left: 950px; top: 0; }
+.more__dots { position: absolute; left: calc(50% - 10px); top: 0; }
 .is-dark .more__dots { opacity: .5; }
 .more__and {
-  position: absolute; left: 809px; top: 36px;
+  position: absolute; left: calc(50% - 151px); top: 36px;
   font: 400 190px/1.8 "Ogg", "Instrument Serif", Georgia, serif;
   letter-spacing: -7.6px;
   opacity: .1;
   white-space: nowrap;
 }
 .more__cols {
-  position: absolute; left: 407px; top: 335px;
+  position: absolute; left: calc(50% - 553px); top: 335px;
   display: flex; gap: 75px; align-items: center;
   font-size: 24px; font-weight: 500; line-height: 1.8;
 }
 .more__col { display: flex; flex-direction: column; gap: 8px; opacity: .4; }
 .more__col li { white-space: pre; }
 .more__years {
-  position: absolute; left: -19px; top: 837px;
+  /* Figma top 837 · line-height 1.8 과 글자 위치 동일 (박스만 1em으로) */
+  position: absolute; left: calc(50% - 979px); top: 998px;   /* 1920에서 -19px (Figma) */
   display: flex; align-items: center;
-  font: 400 403px/1.8 "Ogg", "Instrument Serif", Georgia, serif;
+  font: 400 403px/1 "Ogg", "Instrument Serif", Georgia, serif;
   letter-spacing: -16.12px;
   white-space: nowrap;
 }
