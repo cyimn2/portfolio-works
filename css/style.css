@@ -93,6 +93,10 @@ a { color: inherit; text-decoration: none; }
   will-change: transform;
   color: var(--ink);
   transition: color var(--dur) var(--ease);
+  /* 헤더 영역 아래로 올라간 리스트에도 호버·클릭이 닿도록 — 링크만 반응 */
+  pointer-events: none;
+}
+.header a { pointer-events: auto;
 }
 .is-dark .header { color: #fff; }
 
