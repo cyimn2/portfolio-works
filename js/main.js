@@ -30,6 +30,7 @@
   var COUNT = items.length;
   var LAST_STEP = COUNT + 1;                          // and 섹션
   var MORE_TOP = 1290;                                // 리스트 시작점 → and 섹션 (Figma)
+  var YEARS_GAP = 40;                                 // 프로젝트 목록과 연도 숫자 사이 최소 여백
   var COLS_MIN_TOP = 220;                             // 낮은 화면: 프로젝트 목록이 헤더 아래에 오도록
   var RAIL_END = (COUNT + 1) * SCROLL_PER_STEP;
   var RAIL_OFFSET = ITEM_STEP * (COUNT - 1);
@@ -52,17 +53,31 @@
     root.style.setProperty('--vh', vh + 'px');
     // 마지막 화면: 2004·2026 글자의 세로 중앙이 화면 하단에 오도록 (해상도와 무관하게 절반 노출)
     var base = listBase();
-    var half = Math.round(base + MORE_TOP + yearsGlyphCenter() - vh);
+    var g = yearsGlyph();
+    var half = Math.round(base + MORE_TOP + g.center - vh);
     // 낮은 화면에서는 프로젝트 목록(cols)이 헤더에 가리지 않는 선까지만
-    var colsTop = MORE_TOP + document.querySelector('.more__cols').offsetTop;
+    var cols = document.querySelector('.more__cols');
+    var colsTop = MORE_TOP + cols.offsetTop;
     endOffset = Math.min(half, Math.round(base + colsTop - COLS_MIN_TOP));
     END_SCROLL = RAIL_END + Math.max(0, endOffset - RAIL_OFFSET);
+
+    // 그래도 부족하면(1920 모니터의 브라우저 높이 ~940 등) 연도 텍스트만 따로 올려 절반 노출.
+    // 단, 숫자 윗부분이 프로젝트 목록 아래 여백(YEARS_GAP)을 침범하지 않게.
+    var shift = 0;
+    var endTop = base - endOffset + MORE_TOP;             // 마지막 화면에서 .more 의 top
+    var centerOnScreen = endTop + g.center;
+    if (centerOnScreen > vh) {
+      var colsBottom = endTop + cols.offsetTop + cols.offsetHeight;
+      var minShift = (colsBottom + YEARS_GAP) - (centerOnScreen - g.half);
+      shift = Math.min(0, Math.max(vh - centerOnScreen, minShift));
+    }
+    root.style.setProperty('--years-shift', Math.round(shift) + 'px');
     spacer.style.height = (END_SCROLL + vh) * z + 'px';
     update();
   }
 
-  // 연도 텍스트의 실제 글자(숫자) 세로 중앙 — .more 기준 px
-  function yearsGlyphCenter() {
+  // 연도 텍스트의 실제 글자(숫자) 세로 중앙과 절반 높이 — .more 기준 px
+  function yearsGlyph() {
     var cs = getComputedStyle(years);
     var size = parseFloat(cs.fontSize);
     var box = years.offsetHeight;
@@ -73,11 +88,12 @@
       if (m.fontBoundingBoxAscent && m.actualBoundingBoxAscent) {
         var fa = m.fontBoundingBoxAscent, fd = m.fontBoundingBoxDescent;
         var baseline = (box - (fa + fd)) / 2 + fa;        // line-height 박스 안 baseline
+        var h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
         var center = baseline - (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
-        return years.offsetTop + center;
+        return { center: years.offsetTop + center, half: h / 2 };
       }
     } catch (e) {}
-    return years.offsetTop + box * .55;
+    return { center: years.offsetTop + box * .4, half: size * .3 };
   }
 
   // 활성 행 위치: 뷰포트 중앙 (1080 높이에서 Figma와 동일한 486px).
