@@ -278,19 +278,21 @@
 
   items.forEach(function (el, i) {
     var name = el.querySelector('.item__name');
-    var pill = el.querySelector('.pill');
+    var pills = Array.prototype.slice.call(el.querySelectorAll('.pill'));
 
     name.addEventListener('click', function () { goTo(i + 1); });
 
     if (canHover) {
-      [name, pill].forEach(function (t) {
+      [name].concat(pills).forEach(function (t) {
         t.addEventListener('mouseenter', function () { hoverOn(i); });
         t.addEventListener('mouseleave', hoverOff);
       });
     }
     // 키보드 포커스도 호버와 동일하게 미리보기
-    pill.addEventListener('focus', function () { hoverOn(i); });
-    pill.addEventListener('blur', hoverOff);
+    pills.forEach(function (pill) {
+      pill.addEventListener('focus', function () { hoverOn(i); });
+      pill.addEventListener('blur', hoverOff);
+    });
   });
 
   // 링크가 아직 없는 프로젝트 버튼은 이동하지 않음
