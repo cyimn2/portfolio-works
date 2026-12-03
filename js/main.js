@@ -304,9 +304,51 @@
   var stage = document.getElementById('stage');
   stage.addEventListener('scroll', function () { stage.scrollTop = 0; stage.scrollLeft = 0; });
 
+  /* ---------- 상세페이지에서 돌아오면 해당 프로젝트를 활성화 ----------
+   * 상세페이지는 같은 도메인(cyimn2.github.io)이므로 referrer 경로로 어느 프로젝트에서 왔는지 판별.
+   * referrer가 비어 있는 환경을 위해, 버튼 클릭 시 sessionStorage에도 인덱스를 남겨 둔다(1회용). */
+  var RETURN_KEY = 'pw-return';
+  items.forEach(function (el, i) {
+    el.querySelectorAll('.pill').forEach(function (pill) {
+      pill.addEventListener('click', function () {
+        try { sessionStorage.setItem(RETURN_KEY, String(i)); } catch (e) {}
+      });
+    });
+  });
+
+  function returnIndex() {
+    var saved = null;
+    try { saved = sessionStorage.getItem(RETURN_KEY); sessionStorage.removeItem(RETURN_KEY); } catch (e) {}
+    // 새로고침·뒤로가기는 브라우저의 스크롤 복원을 그대로 따름
+    var nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+    if (nav && nav.type !== 'navigate') return -1;
+
+    var path = '';
+    try {
+      var ref = new URL(document.referrer);
+      if (ref.origin === location.origin) path = ref.pathname;
+    } catch (e) {}
+    if (path) {
+      for (var i = 0; i < COUNT; i++) {
+        var pills = items[i].querySelectorAll('.pill');
+        for (var j = 0; j < pills.length; j++) {
+          if (path.indexOf(new URL(pills[j].href).pathname) === 0) return i;
+        }
+      }
+      return -1;
+    }
+    var n = saved === null ? -1 : parseInt(saved, 10);
+    return n >= 0 && n < COUNT ? n : -1;
+  }
+
   window.addEventListener('scroll', update, { passive: true });
   window.addEventListener('resize', layout);
   layout();
+  var back = returnIndex();
+  if (back >= 0) {
+    window.scrollTo(0, Math.round(stepPos(back + 1) * z));
+    update();
+  }
   // 웹폰트(Ogg) 로드 후 연도 텍스트 크기로 하단 위치 재계산
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
   // 첫 진입(새로고침 위치 복원 포함)은 애니메이션 없이 바로 배치
