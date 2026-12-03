@@ -111,13 +111,14 @@ a { color: inherit; text-decoration: none; }
 /* 우측 연락처 폭이 바뀌어도 Work가 화면 중앙에 고정되도록 */
 .nav { position: absolute; left: 50%; transform: translateX(-50%); font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 20px; line-height: normal; }
 
-/* 상단 우측 연락처 — Figma 'Get in touch'(2322:35550): 전화·메일, 간격 40px */
+/* 상단 우측 연락처 — 메일 아이콘(솔리드) + 이메일 */
 .contact {
-  display: flex; align-items: flex-start; gap: 40px;
+  display: flex; align-items: center;
   font-size: 18px; font-weight: 500; line-height: normal;
   white-space: nowrap;
 }
-.contact a { transition: opacity .25s ease; }
+.contact a { display: inline-flex; align-items: center; gap: 6px; transition: opacity .25s ease; }
+.contact__icon { flex: none; display: block; }
 .contact a:hover, .contact a:focus-visible { opacity: .6; }
 
 /* WORKS 헤드라인 — Figma에서 내보낸 벡터를 mask로 사용
