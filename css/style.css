@@ -216,7 +216,9 @@ a { color: inherit; text-decoration: none; }
 /* 버튼이 두 개인 항목(롯데호텔): Figma 2302:35548 — 첫 버튼(x1436)에서 161px 오른쪽(x1597) */
 .pill--2 { left: 1136px; }
 .item.is-active .pill--2 { transition-delay: .2s, .2s, 0s, 0s, 0s; }
-.pill img { display: block; flex: none; width: 24px; height: 24px; transition: transform .3s var(--ease); }
+/* 리스트 → 상세(현재 창): 화살표 -45°(Figma 기준, 시계방향) = → / 외부 새 창(.pill--ext): ↗ 유지 */
+.pill img { display: block; flex: none; width: 24px; height: 24px; transform: rotate(45deg); transition: transform .3s var(--ease); }
+.pill--ext img { transform: none; }
 .item.is-active .pill {
   opacity: 1;
   visibility: visible;
@@ -224,11 +226,12 @@ a { color: inherit; text-decoration: none; }
   transition-delay: .12s, .12s, 0s, 0s, 0s;
 }
 .pill:hover, .pill:focus-visible { background: #fff; color: #000; }
-.pill:hover img, .pill:focus-visible img { transform: translate(2px, -2px); filter: invert(1); }
+.pill:hover img, .pill:focus-visible img { transform: translateX(3px) rotate(45deg); filter: invert(1); }
+.pill--ext:hover img, .pill--ext:focus-visible img { transform: translate(2px, -2px); }
 .pill:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 .pill[aria-disabled="true"] { cursor: default; }
 .pill[aria-disabled="true"]:hover { background: #000; color: #fff; }
-.pill[aria-disabled="true"]:hover img { transform: none; filter: none; }
+.pill[aria-disabled="true"]:hover img { transform: rotate(45deg); filter: none; }
 
 /* ---------- and 섹션 (리스트 시작점 기준 +1290px) ---------- */
 .more {
