@@ -331,26 +331,27 @@ a { color: inherit; text-decoration: none; }
   border: 0; border-radius: 100px;
   background: #111;
   cursor: pointer;
-  filter:
-    drop-shadow(64px 41px 15px rgba(0,0,0,.01))
-    drop-shadow(36px 23px 12.5px rgba(0,0,0,.05))
-    drop-shadow(16px 10px 9.5px rgba(0,0,0,.09))
-    drop-shadow(4px 3px 5px rgba(0,0,0,.1));
+  color: #f5f5f5;                 /* 화살표 색 (SVG currentColor) */
+  /* 그림자: filter 대신 box-shadow — 버튼·화살표가 필터 래스터화로 뭉개지지 않게 */
+  box-shadow:
+    64px 41px 15px rgba(0,0,0,.01),
+    36px 23px 12.5px rgba(0,0,0,.05),
+    16px 10px 9.5px rgba(0,0,0,.09),
+    4px 3px 5px rgba(0,0,0,.1);
   opacity: 0; visibility: hidden;
   transform: translateY(12px);
-  transition: opacity .45s var(--ease), transform .6s var(--ease), visibility 0s linear .45s, background-color var(--dur) var(--ease);
+  transition: opacity .45s var(--ease), transform .6s var(--ease), visibility 0s linear .45s, background-color var(--dur) var(--ease), color var(--dur) var(--ease);
 }
-.btn-top img { display: block; width: 24px; height: 24px; transition: transform .3s var(--ease), filter var(--dur) var(--ease); }
-.has-top .btn-top { opacity: 1; visibility: visible; transform: none; transition-delay: .15s, .15s, 0s, 0s; }
-/* 배경이 블랙(프로젝트 활성 화면)일 때: 흰 버튼 + 검정 화살표, 호버 시 반대로 */
-.is-dark .btn-top { background: #fff; }
-.is-dark .btn-top img { filter: invert(1); }
-.is-dark .btn-top:hover, .is-dark .btn-top:focus-visible { background: #111; }
-.is-dark .btn-top:hover img, .is-dark .btn-top:focus-visible img { filter: none; }
-.is-dark .btn-top:focus-visible { outline-color: #fff; }
-.btn-top:hover, .btn-top:focus-visible { background: #fff; }
-.btn-top:hover img, .btn-top:focus-visible img { filter: invert(1); transform: translateY(-2px); }
+.btn-top svg { display: block; width: 24px; height: 24px; transition: transform .3s var(--ease); }
+.has-top .btn-top { opacity: 1; visibility: visible; transform: none; transition-delay: .15s, .15s, 0s, 0s, 0s; }
+/* 배경이 블랙(프로젝트 활성 화면)일 때: 흰 버튼 + 검정 화살표, 호버 시 반대로.
+   화살표는 인라인 SVG 의 색만 바꿔(필터 반전 X) 두 상태 모두 같은 선명도로 그린다 */
+.btn-top:hover, .btn-top:focus-visible { background: #fff; color: #111; }
+.is-dark .btn-top { background: #fff; color: #111; }
+.is-dark .btn-top:hover, .is-dark .btn-top:focus-visible { background: #111; color: #f5f5f5; }
+.btn-top:hover svg, .btn-top:focus-visible svg { transform: translateY(-2px); }
 .btn-top:focus-visible { outline: 2px solid #111; outline-offset: 4px; }
+.is-dark .btn-top:focus-visible { outline-color: #fff; }
 
 /* ---------- 모션 최소화 ---------- */
 @media (prefers-reduced-motion: reduce) {
