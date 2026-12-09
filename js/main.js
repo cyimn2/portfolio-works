@@ -4,7 +4,7 @@
  *  - step 0      : 인트로 (밝은 배경, 활성 없음)
  *  - step 1..11  : 프로젝트 1개씩 활성 (리스트가 110px씩 위로 이동)
  *  - step 12     : and 섹션 (밝은 배경 + 헤더 축소) — 하단 2004·2026은 디자인처럼 절반만 노출
- *  - step 13     : 작업 이미지 스트립 — Figma 페이지 끝(3663)이 화면 하단에 오도록 (이미지는 CSS로 무한 흐름)
+ *  - step 13     : 작업 이미지 스트립 — Figma 2357:49473 (1080에서 연도 top 118, 이미지 top 500). 이미지는 무한 흐름
  * 휠·터치 스와이프·키보드 입력 1회 = 1 step 이동.
  * 프로젝트명/버튼에 마우스를 올리면 해당 프로젝트의 배경과 버튼을 미리 보여준다.
  */
@@ -33,8 +33,8 @@
   var AND_STEP = COUNT + 1;                           // and 섹션
   var LAST_STEP = COUNT + 2;                          // 작업 이미지 스트립 (페이지 끝)
   var MORE_TOP = 1290;                                // 리스트 시작점 → and 섹션 (Figma)
-  var MORE_END = 1887;                                // and 섹션 시작 → 페이지 끝 (Figma 3663 - 1776)
-  var STRIP_TOP = 1214;                               // and 섹션 시작 → 작업 이미지 상단 (Figma 2990 - 1776)
+  var MORE_END = 1799;                                // Figma 2357:49473 마지막 화면: 연도 top 118 → .more top -719 (1080 기준)
+  var STRIP_TOP = 1219;                               // and 섹션 시작 → 작업 이미지 상단 (Figma 마지막 화면 500 + 719)
   var STRIP_MIN_TOP = 270;                            // 마지막 화면에서 이미지 상단의 최소 화면 위치
   var STRIP_SHOW = 80;                                // and → 스트립 이동이 이만큼 진행되면 연도 위치 복귀
   var YEARS_GAP = 40;                                 // 프로젝트 목록과 연도 숫자 사이 최소 여백
@@ -81,7 +81,7 @@
     }
     root.style.setProperty('--years-shift', Math.round(shift) + 'px');
 
-    // 마지막 화면: Figma 페이지 끝(and 섹션 + 1887)이 화면 하단에 오도록
+    // 마지막 화면: Figma 2357:49473 과 같이 .more 시작 + 1799 가 화면 하단에 오도록
     // 낮은 화면에서는 이미지 상단이 축소된 헤더(하단 ~235px) 아래에 머물도록 STRIP_MIN_TOP 까지만 올림
     stripOffset = Math.min(Math.round(base + MORE_TOP + MORE_END - vh), Math.round(base + MORE_TOP + STRIP_TOP - STRIP_MIN_TOP));
     stripOffset = Math.max(endOffset, stripOffset);
@@ -201,6 +201,7 @@
     scrollActive = past > LIGHT_AFTER ? -1 : railActive;
     refresh();
     root.classList.toggle('is-compact', past > COMPACT_AFTER);
+    if (typeof stripRun === 'function') stripRun(past > COMPACT_AFTER);
     root.classList.toggle('is-strip', current > endOffset + STRIP_SHOW);
     // 탑 버튼: 인트로(offset -110)에서는 숨김, KB국민은행 활성화(offset 0)부터 계속 노출
     var hasTop = current > -ITEM_STEP / 2;
@@ -318,6 +319,65 @@
       pill.addEventListener('blur', hoverOff);
     });
   });
+
+  /* ---------- 작업 이미지 무한 흐름 ----------
+   * 항목마다 translate3d 로 위치를 옮기고, 왼쪽으로 완전히 나간 항목은 띠의 맨 끝(오른쪽)으로 되돌린다.
+   * 화면이 아주 넓으면 목록을 복제해 빈틈이 생기지 않게 한다. and·마지막 화면에서만 움직임. */
+  var stripTrack = document.getElementById('strip-track');
+  var STRIP_GAP = 28, STRIP_SPEED = 30;           // px/s
+  var stripItems = [], stripLen = 0, stripX = 0, stripLast = 0, stripRaf = null;
+  var dpr = window.devicePixelRatio || 1;
+  function buildStrip() {
+    var base = Array.prototype.slice.call(stripTrack.querySelectorAll('.strip__item:not([data-clone])'));
+    var setW = base.reduce(function (a, el) { return a + el.offsetWidth + STRIP_GAP; }, 0);
+    var need = window.innerWidth + 1200;          // 왼쪽 여유(300) + 화면 + 오른쪽 대기 구간
+    var sets = Math.max(1, Math.ceil(need / setW));
+    stripTrack.querySelectorAll('[data-clone]').forEach(function (el) { el.remove(); });
+    for (var k = 1; k < sets; k++) {
+      base.forEach(function (el) {
+        var c = el.cloneNode(true);
+        c.setAttribute('data-clone', '');
+        c.setAttribute('aria-hidden', 'true');
+        stripTrack.appendChild(c);
+      });
+    }
+    stripItems = []; var x = 0;
+    Array.prototype.forEach.call(stripTrack.children, function (el) {
+      stripItems.push({ el: el, x: x });
+      x += el.offsetWidth + STRIP_GAP;
+    });
+    stripLen = x;
+    placeStrip();
+    // 화면에 처음 들어올 때 디코딩 지연으로 빈칸이 보이지 않도록 미리 디코딩
+    stripTrack.querySelectorAll('img').forEach(function (img) {
+      if (img.decode) img.decode().catch(function () {});
+    });
+  }
+  function placeStrip() {
+    var L = stripLen, lead = 300;                 // 화면 왼쪽 밖 300px 까지 그린 뒤 되돌림
+    for (var i = 0; i < stripItems.length; i++) {
+      var p = stripItems[i].x - stripX;
+      p = ((p + lead) % L + L) % L - lead;
+      p = Math.round(p * dpr) / dpr;              // 기기 픽셀에 맞춰 흐림 방지
+      stripItems[i].el.style.transform = 'translate3d(' + p + 'px,0,0)';
+    }
+  }
+  function stripTick(now) {
+    var dt = Math.min(100, now - stripLast);      // 탭 전환 등으로 멈췄다 돌아와도 튀지 않게
+    stripLast = now;
+    stripX += STRIP_SPEED * dt / 1000;
+    if (stripX > stripLen) stripX -= stripLen;
+    placeStrip();
+    stripRaf = requestAnimationFrame(stripTick);
+  }
+  function stripRun(on) {
+    on = on && !reduceMotion && !document.hidden;
+    if (on && !stripRaf) { stripLast = performance.now(); stripRaf = requestAnimationFrame(stripTick); }
+    else if (!on && stripRaf) { cancelAnimationFrame(stripRaf); stripRaf = null; }
+  }
+  document.addEventListener('visibilitychange', function () { stripRun(root.classList.contains('is-compact')); });
+  window.addEventListener('resize', function () { dpr = window.devicePixelRatio || 1; buildStrip(); });
+  buildStrip();
 
   // 탑 버튼: 마지막 화면 → 인트로(step 0)로 한 번에 이동
   btnTop.addEventListener('click', function () {
