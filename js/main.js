@@ -26,6 +26,7 @@
   var spacer = document.querySelector('.scroll-spacer');
   var track = document.getElementById('track');
   var years = document.querySelector('.more__years');
+  var btnTop = document.getElementById('btn-top');
   var items = Array.prototype.slice.call(document.querySelectorAll('.item'));
   var bgs = Array.prototype.slice.call(document.querySelectorAll('.bg > *'));
   var COUNT = items.length;
@@ -200,7 +201,9 @@
     scrollActive = past > LIGHT_AFTER ? -1 : railActive;
     refresh();
     root.classList.toggle('is-compact', past > COMPACT_AFTER);
-    root.classList.toggle('is-strip', current > endOffset + STRIP_SHOW);
+    var strip = current > endOffset + STRIP_SHOW;
+    root.classList.toggle('is-strip', strip);
+    btnTop.tabIndex = strip ? 0 : -1;
   }
 
   function tick(now) {
@@ -312,6 +315,13 @@
       pill.addEventListener('focus', function () { hoverOn(i); });
       pill.addEventListener('blur', hoverOff);
     });
+  });
+
+  // 탑 버튼: 마지막 화면 → 인트로(step 0)로 한 번에 이동
+  btnTop.addEventListener('click', function () {
+    busyUntil = performance.now() + LONG_MS - 200;
+    goTo(0);
+    btnTop.blur();
   });
 
   // 링크가 아직 없는 프로젝트 버튼은 이동하지 않음
