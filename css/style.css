@@ -288,6 +288,16 @@ a { color: inherit; text-decoration: none; }
   width: 0; height: 0;
   pointer-events: none;
 }
+/* 가로 드래그 아이콘 (Figma 2368:41859) — 32×32, 가로 가운데, 이미지 상단보다 79px 위 (wide 프레임 y549 / 이미지 y628).
+   원형(#111 + 그림자)은 그림자 여백 포함 52px SVG 라 -4px 당겨 배치, 화살표는 원 가운데 */
+.drag-hint {
+  position: absolute; left: calc(50% - 16px); top: calc(var(--strip-top, 1219px) - 79px);
+  width: 32px; height: 32px;
+  pointer-events: none;
+}
+.drag-hint__disc { position: absolute; left: -4px; top: -4px; display: block; max-width: none; }
+.drag-hint__arrow { position: absolute; left: 8.25px; top: 11.835px; display: block; max-width: none; }
+
 .strip__track { position: relative; pointer-events: auto; }   /* 크기 0 — 이미지(li)에서만 드래그를 받음 */
 .strip__item {
   position: absolute; left: 0; top: 0;
