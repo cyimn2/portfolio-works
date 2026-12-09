@@ -366,12 +366,16 @@
   }
   function placeStrip() {
     var L = stripLen, lead = stripMaxW + 100;     // 가장 넓은 항목이 화면 왼쪽 밖으로 완전히 나간 뒤에 되돌림
-    var right = window.innerWidth + 200;          // 화면 밖 항목은 그리지 않음 (큰 그림자 합성 비용 절감)
+    // 화면 밖 항목은 그리지 않음 (큰 그림자 합성 비용 절감).
+    // 다시 보이게 될 때 미리 그려 둘 시간을 주려고 화면 오른쪽 800px 앞에서부터 켠다 (들어오는 순간 멈칫 방지)
+    var right = window.innerWidth + 800;
     for (var i = 0; i < stripItems.length; i++) {
       var it = stripItems[i];
       var p = it.x - stripX;
       p = ((p + lead) % L + L) % L - lead;
-      p = Math.round(p * dpr) / dpr;              // 기기 픽셀에 맞춰 흐림 방지
+      // 소수점 위치 그대로 이동 — 기기 픽셀로 반올림하면 30px/s 처럼 느린 흐름이 0px·1px 계단식으로 움직여 끊겨 보임
+      // (항목마다 GPU 레이어라 소수점 이동도 매끄럽게 합성됨)
+      p = Math.round(p * 1000) / 1000;
       var on = p < right && p + it.w > -lead;
       if (on !== it.on) { it.on = on; it.el.style.visibility = on ? '' : 'hidden'; }
       if (on) it.el.style.transform = 'translate3d(' + p + 'px,0,0)';
