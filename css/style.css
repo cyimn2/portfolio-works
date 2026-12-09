@@ -310,10 +310,12 @@ a { color: inherit; text-decoration: none; }
 }
 
 /* ---------- 탑 버튼 (Figma 2355:42348 btn_top) ----------
-   48×48 · #111 · 완전 라운드 · 아이콘 24px. 마지막 화면(.is-strip)에서만 노출,
-   위치는 화면 기준 우측 50px · 하단 70px (Figma 페이지 끝 기준과 동일) */
+   48×48 · #111 · 완전 라운드 · 아이콘 24px. 화면 우측 하단에 고정되어 따라다님.
+   인트로에서는 숨기고, 첫 프로젝트(KB국민은행)가 활성화될 때부터 노출(.has-top).
+   위치: 우측 50px · 하단 50px (Figma 하단 70px에서 20px 내림) */
 .btn-top {
-  position: absolute; right: 50px; bottom: 70px; z-index: 6;
+  position: absolute; right: 50px; bottom: 50px; z-index: 6;
+  box-sizing: border-box;
   display: flex; align-items: center; justify-content: center;
   width: 48px; height: 48px; padding: 0;
   border: 0; border-radius: 100px;
@@ -326,10 +328,16 @@ a { color: inherit; text-decoration: none; }
     drop-shadow(4px 3px 5px rgba(0,0,0,.1));
   opacity: 0; visibility: hidden;
   transform: translateY(12px);
-  transition: opacity .45s var(--ease), transform .6s var(--ease), visibility 0s linear .45s, background-color .25s ease;
+  transition: opacity .45s var(--ease), transform .6s var(--ease), visibility 0s linear .45s, background-color var(--dur) var(--ease);
 }
-.btn-top img { display: block; width: 24px; height: 24px; transition: transform .3s var(--ease), filter .25s ease; }
-.is-strip .btn-top { opacity: 1; visibility: visible; transform: none; transition-delay: .3s, .3s, 0s, 0s; }
+.btn-top img { display: block; width: 24px; height: 24px; transition: transform .3s var(--ease), filter var(--dur) var(--ease); }
+.has-top .btn-top { opacity: 1; visibility: visible; transform: none; transition-delay: .15s, .15s, 0s, 0s; }
+/* 배경이 블랙(프로젝트 활성 화면)일 때: 흰 버튼 + 검정 화살표, 호버 시 반대로 */
+.is-dark .btn-top { background: #fff; }
+.is-dark .btn-top img { filter: invert(1); }
+.is-dark .btn-top:hover, .is-dark .btn-top:focus-visible { background: #111; }
+.is-dark .btn-top:hover img, .is-dark .btn-top:focus-visible img { filter: none; }
+.is-dark .btn-top:focus-visible { outline-color: #fff; }
 .btn-top:hover, .btn-top:focus-visible { background: #fff; }
 .btn-top:hover img, .btn-top:focus-visible img { filter: invert(1); transform: translateY(-2px); }
 .btn-top:focus-visible { outline: 2px solid #111; outline-offset: 4px; }

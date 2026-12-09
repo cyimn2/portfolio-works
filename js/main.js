@@ -201,9 +201,11 @@
     scrollActive = past > LIGHT_AFTER ? -1 : railActive;
     refresh();
     root.classList.toggle('is-compact', past > COMPACT_AFTER);
-    var strip = current > endOffset + STRIP_SHOW;
-    root.classList.toggle('is-strip', strip);
-    btnTop.tabIndex = strip ? 0 : -1;
+    root.classList.toggle('is-strip', current > endOffset + STRIP_SHOW);
+    // 탑 버튼: 인트로(offset -110)에서는 숨김, KB국민은행 활성화(offset 0)부터 계속 노출
+    var hasTop = current > -ITEM_STEP / 2;
+    root.classList.toggle('has-top', hasTop);
+    btnTop.tabIndex = hasTop ? 0 : -1;
   }
 
   function tick(now) {
