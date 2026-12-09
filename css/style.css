@@ -288,13 +288,18 @@ a { color: inherit; text-decoration: none; }
   width: 0; height: 0;
   pointer-events: none;
 }
-.strip__track { position: relative; }
+.strip__track { position: relative; pointer-events: auto; }   /* 크기 0 — 이미지(li)에서만 드래그를 받음 */
 .strip__item {
   position: absolute; left: 0; top: 0;
   width: var(--w);
   will-change: transform;
   backface-visibility: hidden;
+  cursor: grab;
+  touch-action: none;           /* 가로 드래그는 JS가 처리 (세로 스와이프는 JS가 step 이동으로 넘김) */
+  user-select: none; -webkit-user-select: none;
 }
+.is-strip-drag, .is-strip-drag .strip__item { cursor: grabbing; }
+.strip__item img { -webkit-user-drag: none; }
 /* 그림자: 이미지 filter(drop-shadow) 대신 같은 모양의 둥근 사각형 box-shadow 로 그림
    (큰 이미지마다 흐림 필터를 걸면 합성 비용이 커서 흐름이 멈칫하거나 끊김). 값은 Figma 그림자와 동일 */
 .strip__item::before {

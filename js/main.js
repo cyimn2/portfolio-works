@@ -285,6 +285,7 @@
     if (touchY === null) return;
     var dy = touchY - e.changedTouches[0].clientY;
     touchY = null;
+    if (stripSwiped) { stripSwiped = false; return; }   // 작업 이미지를 가로로 끌었으면 step 이동 안 함
     if (Math.abs(dy) >= SWIPE_MIN) stepBy(dy > 0 ? 1 : -1);
   });
 
@@ -379,11 +380,63 @@
   function stripTick(now) {
     var dt = Math.min(100, now - stripLast);      // 탭 전환 등으로 멈췄다 돌아와도 튀지 않게
     stripLast = now;
-    stripX += STRIP_SPEED * dt / 1000;
-    if (stripX > stripLen) stripX -= stripLen;
-    placeStrip();
+    if (!stripDrag) {
+      stripX += STRIP_SPEED * dt / 1000;
+      // 드래그를 놓은 뒤 관성: 속도가 서서히 줄며 자동 흐름으로 돌아감
+      if (stripVel) {
+        stripX += stripVel * dt;
+        stripVel *= Math.pow(.94, dt / 16.7);
+        if (Math.abs(stripVel) < .01) stripVel = 0;
+      }
+      stripX = wrapX(stripX);
+      placeStrip();
+    }
     stripRaf = requestAnimationFrame(stripTick);
   }
+  function wrapX(x) { return stripLen ? ((x % stripLen) + stripLen) % stripLen : x; }
+
+  /* ---------- 작업 이미지 드래그 (마우스·터치) ----------
+   * 가로로 끌면 이미지가 손을 따라 움직이고, 놓으면 관성으로 미끄러진 뒤 다시 천천히 흐른다.
+   * 터치에서 세로로 쓸면 기존처럼 화면(step) 이동. */
+  var stripDrag = null, stripVel = 0, stripSwiped = false;
+  var DRAG_START = 6;                             // 이만큼 움직여야 드래그로 판단(px)
+  stripTrack.addEventListener('dragstart', function (e) { e.preventDefault(); });
+  stripTrack.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    stripSwiped = false;
+    stripVel = 0;
+    stripDrag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, sx0: stripX, axis: null, lx: e.clientX, lt: e.timeStamp };
+    if (e.pointerType === 'mouse') e.preventDefault();   // 텍스트 선택 방지
+  });
+  window.addEventListener('pointermove', function (e) {
+    var d = stripDrag;
+    if (!d || e.pointerId !== d.id) return;
+    var dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+    if (!d.axis) {
+      if (Math.abs(dx) < DRAG_START && Math.abs(dy) < DRAG_START) return;
+      d.axis = Math.abs(dx) >= Math.abs(dy) || e.pointerType === 'mouse' ? 'x' : 'y';
+      if (d.axis === 'y') { stripDrag = null; return; }     // 세로 스와이프는 step 이동에 맡김
+      stripSwiped = true;
+      root.classList.add('is-strip-drag');
+      try { stripTrack.setPointerCapture(d.id); } catch (err) {}
+    }
+    var dt = Math.max(1, e.timeStamp - d.lt);
+    var v = -(e.clientX - d.lx) / dt;             // px/ms (왼쪽으로 끌면 +)
+    stripVel = stripVel * .6 + v * .4;
+    d.lx = e.clientX; d.lt = e.timeStamp;
+    stripX = wrapX(d.sx0 - dx);
+    placeStrip();
+  });
+  function endDrag(e) {
+    var d = stripDrag;
+    if (!d || e.pointerId !== d.id) return;
+    stripDrag = null;
+    root.classList.remove('is-strip-drag');
+    if (d.axis !== 'x' || e.timeStamp - d.lt > 80 || reduceMotion) stripVel = 0;   // 멈췄다 놓으면 관성 없음
+    stripVel = Math.max(-4, Math.min(4, stripVel));
+  }
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
   function stripRun(on) {
     on = on && !reduceMotion && !document.hidden;
     if (on && !stripRaf) { stripLast = performance.now(); stripRaf = requestAnimationFrame(stripTick); }
