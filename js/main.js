@@ -43,6 +43,7 @@
   var RAIL_OFFSET = ITEM_STEP * (COUNT - 1);
 
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var dpr = window.devicePixelRatio || 1;
   var canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var z = 1, vh = 1080;          // z: 스크롤 배율 (크기 고정이므로 항상 1)
   var endOffset = MAX_OFFSET, END_SCROLL = RAIL_END + (MAX_OFFSET - RAIL_OFFSET);
@@ -81,9 +82,15 @@
     }
     root.style.setProperty('--years-shift', Math.round(shift) + 'px');
 
-    // 마지막 화면: Figma 2357:49473 과 같이 .more 시작 + 1799 가 화면 하단에 오도록
+    // 마지막 화면: Figma 2357:49473(1920×1080) — .more 시작 + 1799 가 화면 하단 (연도 top 118, 이미지 top 500).
+    // 1080보다 높은 화면은 Figma 2361:56604(2560×1480) 비율로 콘텐츠를 가운데 쪽으로 내림
+    //   (높이 400 증가 → 연도 +100, 이미지 +128 → 연도 top 218, 이미지 top 628)
+    var extra = Math.max(0, vh - 1080);
+    var stripTop = STRIP_TOP + Math.round(extra * .07);
+    root.style.setProperty('--strip-top', stripTop + 'px');
+    var moreTopOnScreen = extra > 0 ? -719 + extra * .25 : vh - MORE_END;
     // 낮은 화면에서는 이미지 상단이 축소된 헤더(하단 ~235px) 아래에 머물도록 STRIP_MIN_TOP 까지만 올림
-    stripOffset = Math.min(Math.round(base + MORE_TOP + MORE_END - vh), Math.round(base + MORE_TOP + STRIP_TOP - STRIP_MIN_TOP));
+    stripOffset = Math.min(Math.round(base + MORE_TOP - moreTopOnScreen), Math.round(base + MORE_TOP + stripTop - STRIP_MIN_TOP));
     stripOffset = Math.max(endOffset, stripOffset);
     STRIP_SCROLL = END_SCROLL + Math.max(2, stripOffset - endOffset);
     spacer.style.height = (STRIP_SCROLL + vh) * z + 'px';
@@ -185,7 +192,10 @@
   function render() {
     // 리스트 시작점: 뷰포트 중앙 기준 (1080 높이에서 Figma와 동일한 486px)
     var base = listBase();
-    track.style.transform = 'translate3d(0,' + (base - current).toFixed(2) + 'px,0)';
+    // 정지 상태에서 기기 픽셀에 맞춰 이미지·글자가 흐려지지 않게 반올림
+    var y = base - current;
+    if (!rafId || current === target) y = Math.round(y * dpr) / dpr;
+    track.style.transform = 'translate3d(0,' + y.toFixed(2) + 'px,0)';
   }
 
   // 시간 기반 트윈: 프로젝트 간(110px)은 짧게, 개인작업 ↔ and 섹션(720px)은 길고 부드럽게
@@ -325,12 +335,11 @@
    * 화면이 아주 넓으면 목록을 복제해 빈틈이 생기지 않게 한다. and·마지막 화면에서만 움직임. */
   var stripTrack = document.getElementById('strip-track');
   var STRIP_GAP = 28, STRIP_SPEED = 30;           // px/s
-  var stripItems = [], stripLen = 0, stripX = 0, stripLast = 0, stripRaf = null;
-  var dpr = window.devicePixelRatio || 1;
+  var stripItems = [], stripLen = 0, stripMaxW = 600, stripX = 0, stripLast = 0, stripRaf = null;
   function buildStrip() {
     var base = Array.prototype.slice.call(stripTrack.querySelectorAll('.strip__item:not([data-clone])'));
     var setW = base.reduce(function (a, el) { return a + el.offsetWidth + STRIP_GAP; }, 0);
-    var need = window.innerWidth + 1200;          // 왼쪽 여유(300) + 화면 + 오른쪽 대기 구간
+    var need = window.innerWidth + 2000;          // 왼쪽 여유(최대 항목 폭) + 화면 + 오른쪽 대기 구간
     var sets = Math.max(1, Math.ceil(need / setW));
     stripTrack.querySelectorAll('[data-clone]').forEach(function (el) { el.remove(); });
     for (var k = 1; k < sets; k++) {
@@ -343,10 +352,11 @@
     }
     stripItems = []; var x = 0;
     Array.prototype.forEach.call(stripTrack.children, function (el) {
-      stripItems.push({ el: el, x: x });
+      stripItems.push({ el: el, x: x, w: el.offsetWidth, on: null });
       x += el.offsetWidth + STRIP_GAP;
     });
     stripLen = x;
+    stripMaxW = stripItems.reduce(function (m, it) { return Math.max(m, it.w); }, 0);
     placeStrip();
     // 화면에 처음 들어올 때 디코딩 지연으로 빈칸이 보이지 않도록 미리 디코딩
     stripTrack.querySelectorAll('img').forEach(function (img) {
@@ -354,12 +364,16 @@
     });
   }
   function placeStrip() {
-    var L = stripLen, lead = 300;                 // 화면 왼쪽 밖 300px 까지 그린 뒤 되돌림
+    var L = stripLen, lead = stripMaxW + 100;     // 가장 넓은 항목이 화면 왼쪽 밖으로 완전히 나간 뒤에 되돌림
+    var right = window.innerWidth + 200;          // 화면 밖 항목은 그리지 않음 (큰 그림자 합성 비용 절감)
     for (var i = 0; i < stripItems.length; i++) {
-      var p = stripItems[i].x - stripX;
+      var it = stripItems[i];
+      var p = it.x - stripX;
       p = ((p + lead) % L + L) % L - lead;
       p = Math.round(p * dpr) / dpr;              // 기기 픽셀에 맞춰 흐림 방지
-      stripItems[i].el.style.transform = 'translate3d(' + p + 'px,0,0)';
+      var on = p < right && p + it.w > -lead;
+      if (on !== it.on) { it.on = on; it.el.style.visibility = on ? '' : 'hidden'; }
+      if (on) it.el.style.transform = 'translate3d(' + p + 'px,0,0)';
     }
   }
   function stripTick(now) {
