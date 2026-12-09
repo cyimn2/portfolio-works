@@ -4,6 +4,7 @@
  *  - step 0      : 인트로 (밝은 배경, 활성 없음)
  *  - step 1..11  : 프로젝트 1개씩 활성 (리스트가 110px씩 위로 이동)
  *  - step 12     : and 섹션 (밝은 배경 + 헤더 축소) — 하단 2004·2026은 디자인처럼 절반만 노출
+ *  - step 13     : 작업 이미지 스트립 — Figma 페이지 끝(3663)이 화면 하단에 오도록 (이미지는 CSS로 무한 흐름)
  * 휠·터치 스와이프·키보드 입력 1회 = 1 step 이동.
  * 프로젝트명/버튼에 마우스를 올리면 해당 프로젝트의 배경과 버튼을 미리 보여준다.
  */
@@ -28,8 +29,13 @@
   var items = Array.prototype.slice.call(document.querySelectorAll('.item'));
   var bgs = Array.prototype.slice.call(document.querySelectorAll('.bg > *'));
   var COUNT = items.length;
-  var LAST_STEP = COUNT + 1;                          // and 섹션
+  var AND_STEP = COUNT + 1;                           // and 섹션
+  var LAST_STEP = COUNT + 2;                          // 작업 이미지 스트립 (페이지 끝)
   var MORE_TOP = 1290;                                // 리스트 시작점 → and 섹션 (Figma)
+  var MORE_END = 1887;                                // and 섹션 시작 → 페이지 끝 (Figma 3663 - 1776)
+  var STRIP_TOP = 1214;                               // and 섹션 시작 → 작업 이미지 상단 (Figma 2990 - 1776)
+  var STRIP_MIN_TOP = 270;                            // 마지막 화면에서 이미지 상단의 최소 화면 위치
+  var STRIP_SHOW = 80;                                // and → 스트립 이동이 이만큼 진행되면 연도 위치 복귀
   var YEARS_GAP = 40;                                 // 프로젝트 목록과 연도 숫자 사이 최소 여백
   var COLS_MIN_TOP = 220;                             // 낮은 화면: 프로젝트 목록이 헤더 아래에 오도록
   var RAIL_END = (COUNT + 1) * SCROLL_PER_STEP;
@@ -39,6 +45,7 @@
   var canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var z = 1, vh = 1080;          // z: 스크롤 배율 (크기 고정이므로 항상 1)
   var endOffset = MAX_OFFSET, END_SCROLL = RAIL_END + (MAX_OFFSET - RAIL_OFFSET);
+  var stripOffset = MAX_OFFSET, STRIP_SCROLL = END_SCROLL + 2;
   var current = 0, target = 0;
   var rafId = null;
 
@@ -72,7 +79,13 @@
       shift = Math.min(0, Math.max(vh - centerOnScreen, minShift));
     }
     root.style.setProperty('--years-shift', Math.round(shift) + 'px');
-    spacer.style.height = (END_SCROLL + vh) * z + 'px';
+
+    // 마지막 화면: Figma 페이지 끝(and 섹션 + 1887)이 화면 하단에 오도록
+    // 낮은 화면에서는 이미지 상단이 축소된 헤더(하단 ~235px) 아래에 머물도록 STRIP_MIN_TOP 까지만 올림
+    stripOffset = Math.min(Math.round(base + MORE_TOP + MORE_END - vh), Math.round(base + MORE_TOP + STRIP_TOP - STRIP_MIN_TOP));
+    stripOffset = Math.max(endOffset, stripOffset);
+    STRIP_SCROLL = END_SCROLL + Math.max(2, stripOffset - endOffset);
+    spacer.style.height = (STRIP_SCROLL + vh) * z + 'px';
     update();
   }
 
@@ -104,13 +117,15 @@
   /* ---------- step ↔ 스크롤 위치 ---------- */
   function stepPos(k) {
     if (k <= 0) return 0;
-    if (k >= LAST_STEP) return END_SCROLL;
+    if (k >= LAST_STEP) return STRIP_SCROLL;
+    if (k === AND_STEP) return END_SCROLL;
     return k * SCROLL_PER_STEP + SCROLL_PER_STEP / 2;
   }
 
   function currentStep() {
     var s = window.scrollY / z;
-    if (s >= RAIL_END) return LAST_STEP;
+    if (s >= STRIP_SCROLL - 1) return LAST_STEP;
+    if (s >= RAIL_END) return AND_STEP;
     return Math.min(COUNT, Math.max(0, Math.floor(s / SCROLL_PER_STEP)));
   }
 
@@ -132,7 +147,10 @@
       offset = ITEM_STEP * (step - 1);
       active = step - 1;                // -1 = 인트로
     } else {
-      offset = Math.min(endOffset, RAIL_OFFSET + after);
+      offset = RAIL_OFFSET + after;
+      // and 섹션까지는 기존 그대로, 그 뒤(END_SCROLL ~ STRIP_SCROLL)는 스트립 위치까지 이어서 이동
+      offset = offset <= endOffset ? offset
+        : endOffset + (stripOffset - endOffset) * Math.min(1, (window.scrollY / z - END_SCROLL) / (STRIP_SCROLL - END_SCROLL));
       active = COUNT - 1;
     }
     return { offset: offset, active: active };
@@ -182,6 +200,7 @@
     scrollActive = past > LIGHT_AFTER ? -1 : railActive;
     refresh();
     root.classList.toggle('is-compact', past > COMPACT_AFTER);
+    root.classList.toggle('is-strip', current > endOffset + STRIP_SHOW);
   }
 
   function tick(now) {
@@ -222,7 +241,7 @@
     var to = Math.max(0, Math.min(LAST_STEP, from + dir));
     if (to === from) return;
     lastStepAt = now;
-    if (from === LAST_STEP || to === LAST_STEP) busyUntil = now + LONG_MS - 200;
+    if (from >= AND_STEP || to >= AND_STEP) busyUntil = now + LONG_MS - 200;
     goTo(to);
   }
   var busyUntil = -Infinity;
