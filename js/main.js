@@ -27,6 +27,7 @@
   var track = document.getElementById('track');
   var years = document.querySelector('.more__years');
   var btnTop = document.getElementById('btn-top');
+  var btnPdf = document.getElementById('btn-pdf');
   var items = Array.prototype.slice.call(document.querySelectorAll('.item'));
   var bgs = Array.prototype.slice.call(document.querySelectorAll('.bg > *'));
   var COUNT = items.length;
@@ -217,6 +218,7 @@
     var hasTop = current > -ITEM_STEP / 2;
     root.classList.toggle('has-top', hasTop);
     btnTop.tabIndex = hasTop ? 0 : -1;
+    btnPdf.tabIndex = hasTop ? 0 : -1;
   }
 
   function tick(now) {
