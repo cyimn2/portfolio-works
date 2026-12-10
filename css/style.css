@@ -380,7 +380,8 @@ a { color: inherit; text-decoration: none; }
 /* ---------- PDF 다운로드 버튼 (Figma 2374:41868) ----------
    48×48 흰색 · 완전 라운드 · 아이콘 24px(#111). 탑 버튼 바로 위(간격 20px): 우측 64px · 하단 118px.
    "PDF" 배지: #111 · 상하 6 / 좌우 8 · Pretendard SemiBold 12px · 버튼 왼쪽에서 30px, 위로 15px 겹쳐 배치.
-   탑 버튼과 같이 KB국민은행 활성화부터 노출(.has-top) */
+   첫 화면(인트로)부터 항상 노출. 탑 버튼이 없는 인트로에서는 탑 버튼 자리(하단 50px)에 있다가,
+   탑 버튼이 나타나면(.has-top) 68px 위 제자리로 올라감 */
 .btn-pdf {
   position: absolute; right: 64px; bottom: 118px; z-index: 6;
   display: flex; align-items: center; justify-content: center;
@@ -393,12 +394,11 @@ a { color: inherit; text-decoration: none; }
     36px 23px 12.5px rgba(0,0,0,.05),
     16px 10px 9.5px rgba(0,0,0,.09),
     4px 3px 5px rgba(0,0,0,.1);
-  opacity: 0; visibility: hidden;
-  transform: translateY(12px);
-  transition: opacity .45s var(--ease), transform .6s var(--ease), visibility 0s linear .45s;
+  transform: translateY(68px);
+  transition: transform .6s var(--ease);
 }
 .btn-pdf svg { display: block; width: 24px; height: 24px; transition: transform .3s var(--ease); }
-.has-top .btn-pdf { opacity: 1; visibility: visible; transform: none; transition-delay: .1s, .1s, 0s; }
+.has-top .btn-pdf { transform: none; }
 /* 호버: 색은 그대로, 다운로드 화살표만 2px 아래로 (탑 버튼은 위로) */
 .btn-pdf:hover svg, .btn-pdf:focus-visible svg { transform: translateY(2px); }
 .btn-pdf:focus-visible { outline: 2px solid #111; outline-offset: 4px; }
