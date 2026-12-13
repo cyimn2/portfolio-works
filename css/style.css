@@ -320,7 +320,7 @@ a { color: inherit; text-decoration: none; }
   will-change: transform;
   backface-visibility: hidden;
   cursor: grab;
-  touch-action: none;           /* 가로 드래그는 JS가 처리 (세로 스와이프는 JS가 step 이동으로 넘김) */
+  touch-action: pan-y;          /* 가로 드래그는 JS가 처리, 세로 스와이프는 브라우저 기본 스크롤 */
   user-select: none; -webkit-user-select: none;
 }
 .is-strip-drag, .is-strip-drag .strip__item { cursor: grabbing; }

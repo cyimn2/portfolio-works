@@ -1,26 +1,18 @@
-/* WORKS — 스크롤 한 번에 프로젝트 하나씩 활성화하는 레일 모션
+/* WORKS — 자유 스크롤 + 프로젝트 호버 활성화
+ * (이전 버전: 스크롤 한 번에 프로젝트 하나씩 활성 — GitHub 태그 backup-step-scroll-20261213)
  *
  * 크기는 Figma px 그대로 고정(화면 배율 스케일 없음). 세로 위치는 뷰포트 중앙 기준.
- *  - step 0      : 인트로 (밝은 배경, 활성 없음)
- *  - step 1..11  : 프로젝트 1개씩 활성 (리스트가 110px씩 위로 이동)
- *  - step 12     : and 섹션 (밝은 배경 + 헤더 축소) — 하단 2004·2026은 디자인처럼 절반만 노출
- *  - step 13     : 작업 이미지 스트립 — Figma 2357:49473 (1080에서 연도 top 118, 이미지 top 500). 이미지는 무한 흐름
- * 휠·터치 스와이프·키보드 입력 1회 = 1 step 이동.
- * 프로젝트명/버튼에 마우스를 올리면 해당 프로젝트의 배경과 버튼을 미리 보여준다.
+ *  - 스크롤은 일반 페이지처럼 연속으로 움직이고(부드럽게 따라가는 보간), 스크롤만으로는 프로젝트가 활성화되지 않는다.
+ *  - 프로젝트명/버튼에 마우스를 올리면 그 프로젝트가 활성화(배경 이미지·검정 화면·우측 버튼).
+ *    터치 기기는 프로젝트명을 탭하면 활성화.
+ *  - 리스트 끝 → and 섹션(헤더 축소, 하단 2004·2026 절반 노출) → 작업 이미지 스트립(마지막 화면)까지 이어서 스크롤.
  */
 (function () {
   'use strict';
 
   var ITEM_STEP = 110;          // 리스트 아이템 간격 (90 + gap 20)
-  var SCROLL_PER_STEP = 420;    // step 하나가 차지하는 스크롤 길이 (스크롤바 드래그용)
   var MAX_OFFSET = 1820;        // Figma 마지막 프레임 오프셋 (높이 1080 기준, 낮은 화면의 상한 계산에 사용)
-  var LIGHT_AFTER = 200;        // 레일 종료 후 이만큼 지나면 밝은 화면으로 전환
   var COMPACT_AFTER = 300;      // 헤더 축소 시점
-
-  // 한 번의 제스처를 하나로 묶는 기준
-  var STEP_COOLDOWN = 650;      // step 이동 후 최소 대기(ms)
-  var GESTURE_GAP = 140;        // 휠 이벤트가 이만큼 끊겨야 새 제스처로 인정(ms) — 트랙패드 관성 무시
-  var SWIPE_MIN = 40;           // 터치 스와이프 최소 거리(px)
 
   var root = document.documentElement;
   var spacer = document.querySelector('.scroll-spacer');
@@ -30,8 +22,6 @@
   var items = Array.prototype.slice.call(document.querySelectorAll('.item'));
   var bgs = Array.prototype.slice.call(document.querySelectorAll('.bg > *'));
   var COUNT = items.length;
-  var AND_STEP = COUNT + 1;                           // and 섹션
-  var LAST_STEP = COUNT + 2;                          // 작업 이미지 스트립 (페이지 끝)
   var MORE_TOP = 1290;                                // 리스트 시작점 → and 섹션 (Figma)
   var MORE_END = 1799;                                // Figma 2357:49473 마지막 화면: 연도 top 118 → .more top -719 (1080 기준)
   var STRIP_TOP = 1219;                               // and 섹션 시작 → 작업 이미지 상단 (Figma 마지막 화면 500 + 719)
@@ -39,19 +29,17 @@
   var STRIP_SHOW = 80;                                // and → 스트립 이동이 이만큼 진행되면 연도 위치 복귀
   var YEARS_GAP = 40;                                 // 프로젝트 목록과 연도 숫자 사이 최소 여백
   var COLS_MIN_TOP = 220;                             // 낮은 화면: 프로젝트 목록이 헤더 아래에 오도록
-  var RAIL_END = (COUNT + 1) * SCROLL_PER_STEP;
   var RAIL_OFFSET = ITEM_STEP * (COUNT - 1);
 
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var dpr = window.devicePixelRatio || 1;
   var canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var z = 1, vh = 1080;          // z: 스크롤 배율 (크기 고정이므로 항상 1)
-  var endOffset = MAX_OFFSET, END_SCROLL = RAIL_END + (MAX_OFFSET - RAIL_OFFSET);
-  var stripOffset = MAX_OFFSET, STRIP_SCROLL = END_SCROLL + 2;
+  var endOffset = MAX_OFFSET, stripOffset = MAX_OFFSET;
   var current = 0, target = 0;
   var rafId = null;
 
-  var scrollActive = -1;        // 스크롤로 정해진 활성 프로젝트
+  var scrollActive = -1;        // 스크롤 활성 (현재 버전은 사용 안 함, 항상 -1)
   var hoverIndex = -1;          // 마우스를 올린 프로젝트
   var shownIndex = -2;          // 실제로 화면에 보이는 프로젝트
   var leaveTimer = null;
@@ -68,7 +56,6 @@
     var cols = document.querySelector('.more__cols');
     var colsTop = MORE_TOP + cols.offsetTop;
     endOffset = Math.min(half, Math.round(base + colsTop - COLS_MIN_TOP));
-    END_SCROLL = RAIL_END + Math.max(0, endOffset - RAIL_OFFSET);
 
     // 그래도 부족하면(1920 모니터의 브라우저 높이 ~940 등) 연도 텍스트만 따로 올려 절반 노출.
     // 단, 숫자 윗부분이 프로젝트 목록 아래 여백(YEARS_GAP)을 침범하지 않게.
@@ -92,8 +79,7 @@
     // 낮은 화면에서는 이미지 상단이 축소된 헤더(하단 ~235px) 아래에 머물도록 STRIP_MIN_TOP 까지만 올림
     stripOffset = Math.min(Math.round(base + MORE_TOP - moreTopOnScreen), Math.round(base + MORE_TOP + stripTop - STRIP_MIN_TOP));
     stripOffset = Math.max(endOffset, stripOffset);
-    STRIP_SCROLL = END_SCROLL + Math.max(2, stripOffset - endOffset);
-    spacer.style.height = (STRIP_SCROLL + vh) * z + 'px';
+    spacer.style.height = (stripOffset + ITEM_STEP + vh) * z + 'px';
     update();
   }
 
@@ -122,46 +108,11 @@
   var MIN_BASE = 420;
   function listBase() { return Math.max(vh / 2 - 54, MIN_BASE); }
 
-  /* ---------- step ↔ 스크롤 위치 ---------- */
-  function stepPos(k) {
-    if (k <= 0) return 0;
-    if (k >= LAST_STEP) return STRIP_SCROLL;
-    if (k === AND_STEP) return END_SCROLL;
-    return k * SCROLL_PER_STEP + SCROLL_PER_STEP / 2;
-  }
-
-  function currentStep() {
-    var s = window.scrollY / z;
-    if (s >= STRIP_SCROLL - 1) return LAST_STEP;
-    if (s >= RAIL_END) return AND_STEP;
-    return Math.min(COUNT, Math.max(0, Math.floor(s / SCROLL_PER_STEP)));
-  }
-
-  function goTo(k) {
-    k = Math.max(0, Math.min(LAST_STEP, k));
-    window.scrollTo(0, Math.round(stepPos(k) * z));   // 이동은 즉시, 모션은 tick()이 담당
-  }
-
   /* ---------- 스크롤 위치 → 상태 ---------- */
+  // 스크롤 위치 = 리스트 이동량. 인트로(스크롤 0)는 리스트를 한 칸 아래(-110)에 둔다
   function read() {
     var s = window.scrollY / z;
-    var step = Math.min(COUNT, Math.max(0, Math.floor(s / SCROLL_PER_STEP)));
-    var after = s - RAIL_END;
-    var offset, active;
-
-    if (after < 0) {
-      // 인트로(step 0)는 리스트를 한 칸 아래(-110)에 두어,
-      // 첫 스크롤에도 KB국민은행이 다른 프로젝트처럼 위로 올라오며 활성화되도록 함
-      offset = ITEM_STEP * (step - 1);
-      active = step - 1;                // -1 = 인트로
-    } else {
-      offset = RAIL_OFFSET + after;
-      // and 섹션까지는 기존 그대로, 그 뒤(END_SCROLL ~ STRIP_SCROLL)는 스트립 위치까지 이어서 이동
-      offset = offset <= endOffset ? offset
-        : endOffset + (stripOffset - endOffset) * Math.min(1, (window.scrollY / z - END_SCROLL) / (STRIP_SCROLL - END_SCROLL));
-      active = COUNT - 1;
-    }
-    return { offset: offset, active: active };
+    return { offset: Math.min(stripOffset, s - ITEM_STEP), active: -1 };
   }
 
   /* ---------- 화면에 보일 프로젝트 (호버 > 스크롤) ---------- */
@@ -198,17 +149,14 @@
     track.style.transform = 'translate3d(0,' + y.toFixed(2) + 'px,0)';
   }
 
-  // 시간 기반 트윈: 프로젝트 간(110px)은 짧게, 개인작업 ↔ and 섹션(720px)은 길고 부드럽게
-  var SHORT_MS = 750, LONG_MS = 1600;
-  var tween = null;
-  var railActive = -1;
-  function easeOutQuart(t) { return 1 - Math.pow(1 - t, 4); }
-  function easeInOutCubic(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  // 부드러운 스크롤: 실제 스크롤 위치(target)를 시간 기반 보간으로 따라감
+  var FOLLOW_MS = 110;          // 클수록 더 미끄러지듯 늦게 따라옴
+  var lastFrame = 0;
 
   // 밝은 화면 전환·헤더 축소는 실제 움직이는 위치(current)에 맞춰 진행
   function applyPhase() {
     var past = current - RAIL_OFFSET;
-    scrollActive = past > LIGHT_AFTER ? -1 : railActive;
+    scrollActive = -1;            // 스크롤로는 활성화하지 않음 (호버만)
     refresh();
     root.classList.toggle('is-compact', past > COMPACT_AFTER);
     if (typeof stripRun === 'function') stripRun(past > COMPACT_AFTER);
@@ -220,85 +168,31 @@
   }
 
   function tick(now) {
-    var p = tween.dur ? Math.min(1, (now - tween.t0) / tween.dur) : 1;
-    current = tween.from + (tween.to - tween.from) * tween.ease(p);
+    var dt = Math.min(64, now - lastFrame);
+    lastFrame = now;
+    var k = reduceMotion ? 1 : 1 - Math.exp(-dt / FOLLOW_MS);
+    current += (target - current) * k;
+    var done = Math.abs(target - current) < .2;
+    if (done) current = target;
+    rafId = done ? null : requestAnimationFrame(tick);
     render();
     applyPhase();
-    rafId = p < 1 ? requestAnimationFrame(tick) : null;
   }
 
   function setTarget(t) {
     if (t === target) return;
     target = t;
-    var long = Math.abs(t - current) > 300;
-    tween = {
-      from: current, to: t, t0: performance.now(),
-      dur: reduceMotion ? 0 : (long ? LONG_MS : SHORT_MS),
-      ease: long ? easeInOutCubic : easeOutQuart
-    };
-    if (!rafId) rafId = requestAnimationFrame(tick);
+    if (!rafId) { lastFrame = performance.now(); rafId = requestAnimationFrame(tick); }
   }
 
   function update() {
-    var st = read();
-    railActive = st.active;
-    setTarget(st.offset);
+    setTarget(read().offset);
     applyPhase();
   }
 
-  /* ---------- 입력: 한 번에 한 step ---------- */
-  var lastStepAt = -Infinity;
-  var lastWheelAt = -Infinity;
-
-  function stepBy(dir) {
-    var now = performance.now();
-    if (now < busyUntil) return;                  // 긴 전환(개인작업 ↔ and)이 끝날 때까지 대기
-    var from = currentStep();
-    var to = Math.max(0, Math.min(LAST_STEP, from + dir));
-    if (to === from) return;
-    lastStepAt = now;
-    if (from >= AND_STEP || to >= AND_STEP) busyUntil = now + LONG_MS - 200;
-    goTo(to);
-  }
-  var busyUntil = -Infinity;
-
-  window.addEventListener('wheel', function (e) {
-    if (e.ctrlKey) return;                       // 브라우저 확대/축소는 그대로
-    e.preventDefault();
-    var now = performance.now();
-    var gap = now - lastWheelAt;
-    lastWheelAt = now;
-    if (Math.abs(e.deltaY) < 2) return;
-    // 직전 step 이후 충분히 지났고, 이전 휠 흐름(관성)이 끊긴 뒤의 새 입력만 인정
-    if (now - lastStepAt < STEP_COOLDOWN || gap < GESTURE_GAP) return;
-    stepBy(e.deltaY > 0 ? 1 : -1);
-  }, { passive: false });
-
-  var touchY = null;
-  window.addEventListener('touchstart', function (e) {
-    touchY = e.touches.length === 1 ? e.touches[0].clientY : null;
-  }, { passive: true });
-  window.addEventListener('touchmove', function (e) {
-    if (touchY !== null) e.preventDefault();     // 네이티브 스크롤 대신 step 이동
-  }, { passive: false });
-  window.addEventListener('touchend', function (e) {
-    if (touchY === null) return;
-    var dy = touchY - e.changedTouches[0].clientY;
-    touchY = null;
-    if (stripSwiped) { stripSwiped = false; return; }   // 작업 이미지를 가로로 끌었으면 step 이동 안 함
-    if (Math.abs(dy) >= SWIPE_MIN) stepBy(dy > 0 ? 1 : -1);
-  });
-
-  window.addEventListener('keydown', function (e) {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    var k = e.key;
-    if (k === 'ArrowDown' || k === 'PageDown' || (k === ' ' && !e.shiftKey)) stepBy(1);
-    else if (k === 'ArrowUp' || k === 'PageUp' || (k === ' ' && e.shiftKey)) stepBy(-1);
-    else if (k === 'Home') goTo(0);
-    else if (k === 'End') goTo(LAST_STEP);
-    else return;
-    e.preventDefault();
-  });
+  /* ---------- 입력 ----------
+   * 휠·터치·키보드(화살표·Page·Space·Home·End)는 브라우저 기본 스크롤을 그대로 사용 */
+  var stripSwiped = false;
 
   /* ---------- 프로젝트명: 호버 미리보기 + 클릭 이동 ---------- */
   function hoverOn(i) {
@@ -316,7 +210,12 @@
     var name = el.querySelector('.item__name');
     var pills = Array.prototype.slice.call(el.querySelectorAll('.pill'));
 
-    name.addEventListener('click', function () { goTo(i + 1); });
+    // 터치 기기: 이름을 탭하면 활성화(다시 탭하면 해제) — 호버가 없으므로
+    name.addEventListener('click', function () {
+      if (canHover) return;
+      hoverIndex = hoverIndex === i ? -1 : i;
+      refresh();
+    });
 
     if (canHover) {
       [name].concat(pills).forEach(function (t) {
@@ -402,7 +301,7 @@
   /* ---------- 작업 이미지 드래그 (마우스·터치) ----------
    * 가로로 끌면 이미지가 손을 따라 움직이고, 놓으면 관성으로 미끄러진 뒤 다시 천천히 흐른다.
    * 터치에서 세로로 쓸면 기존처럼 화면(step) 이동. */
-  var stripDrag = null, stripVel = 0, stripSwiped = false;
+  var stripDrag = null, stripVel = 0;
   var DRAG_START = 6;                             // 이만큼 움직여야 드래그로 판단(px)
   stripTrack.addEventListener('dragstart', function (e) { e.preventDefault(); });
   stripTrack.addEventListener('pointerdown', function (e) {
@@ -452,8 +351,7 @@
 
   // 탑 버튼: 마지막 화면 → 인트로(step 0)로 한 번에 이동
   btnTop.addEventListener('click', function () {
-    busyUntil = performance.now() + LONG_MS - 200;
-    goTo(0);
+    window.scrollTo(0, 0);        // 맨 위로 — 보간으로 부드럽게 올라감
     btnTop.blur();
   });
 
@@ -508,7 +406,9 @@
   layout();
   var back = returnIndex();
   if (back >= 0) {
-    window.scrollTo(0, Math.round(stepPos(back + 1) * z));
+    // 돌아온 프로젝트가 화면 중앙 행에 오도록 스크롤하고, 마우스를 다른 프로젝트에 올리기 전까지 활성 상태로 표시
+    window.scrollTo(0, Math.round((back * ITEM_STEP + ITEM_STEP) * z));
+    hoverIndex = back;
     update();
   }
   // 웹폰트(Ogg) 로드 후 연도 텍스트 크기로 하단 위치 재계산
@@ -516,7 +416,6 @@
   // 첫 진입(새로고침 위치 복원 포함)은 애니메이션 없이 바로 배치
   if (rafId) cancelAnimationFrame(rafId);
   rafId = null;
-  tween = null;
   current = target;
   render();
   applyPhase();
