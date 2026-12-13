@@ -80,6 +80,7 @@
     stripOffset = Math.min(Math.round(base + MORE_TOP - moreTopOnScreen), Math.round(base + MORE_TOP + stripTop - STRIP_MIN_TOP));
     stripOffset = Math.max(endOffset, stripOffset);
     spacer.style.height = (stripOffset + ITEM_STEP + vh) * z + 'px';
+    measureFade();
     update();
   }
 
@@ -139,6 +140,32 @@
     show(hoverIndex >= 0 ? hoverIndex : scrollActive);
   }
 
+  /* ---------- 헤더 아래로 올라가는 행 서서히 흐리기 ----------
+   * 리스트 행과 and 섹션(점·and·프로젝트 목록)이 헤더 하단에 가까워지면 위치에 비례해 투명해진다.
+   * 헤더 하단: 기본 366px, 축소(.is-compact) 시 235px. FADE 만큼의 구간에서 1 → 0 */
+  var FADE = 120, HEADER_BOTTOM = 366, HEADER_BOTTOM_COMPACT = 235;
+  var fadeEls = [], lastY = 0;
+  function measureFade() {
+    var t = track.getBoundingClientRect().top;
+    fadeEls = Array.prototype.map.call(
+      document.querySelectorAll('.item, .more__dots, .more__and, .more__col li'),
+      function (el) { return { el: el, top: el.getBoundingClientRect().top - t, f: -1, item: el.classList.contains('item') }; }
+    );
+  }
+  function applyFade(y) {
+    var hb = root.classList.contains('is-compact') ? HEADER_BOTTOM_COMPACT : HEADER_BOTTOM;
+    for (var i = 0; i < fadeEls.length; i++) {
+      var o = fadeEls[i];
+      var f = Math.max(0, Math.min(1, (y + o.top - hb) / FADE));
+      f = Math.round(f * 100) / 100;
+      if (f === o.f) continue;
+      o.f = f;
+      o.el.style.setProperty('--f', f);
+      // 거의 사라진 행은 호버·클릭이 닿지 않게
+      if (o.item) o.el.style.pointerEvents = f < .3 ? 'none' : '';
+    }
+  }
+
   /* ---------- 렌더 루프 ---------- */
   function render() {
     // 리스트 시작점: 뷰포트 중앙 기준 (1080 높이에서 Figma와 동일한 486px)
@@ -147,6 +174,8 @@
     var y = base - current;
     if (!rafId || current === target) y = Math.round(y * dpr) / dpr;
     track.style.transform = 'translate3d(0,' + y.toFixed(2) + 'px,0)';
+    lastY = y;
+    applyFade(y);
   }
 
   // 부드러운 스크롤: 실제 스크롤 위치(target)를 시간 기반 보간으로 따라감
@@ -159,6 +188,7 @@
     scrollActive = -1;            // 스크롤로는 활성화하지 않음 (호버만)
     refresh();
     root.classList.toggle('is-compact', past > COMPACT_AFTER);
+    applyFade(lastY);               // 헤더 축소 여부가 바뀌면 흐림 기준선도 바뀜
     if (typeof stripRun === 'function') stripRun(past > COMPACT_AFTER);
     root.classList.toggle('is-strip', current > endOffset + STRIP_SHOW);
     // 탑 버튼: 인트로(offset -110)에서는 숨김, KB국민은행 활성화(offset 0)부터 계속 노출
